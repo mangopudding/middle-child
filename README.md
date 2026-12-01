@@ -2,15 +2,27 @@
 
 Local, **read-only** MCP server for the [Lever ATS API](https://hire.lever.co/developer/documentation), over stdio.
 
+## Documentation
+
+| Document | For |
+|---|---|
+| [End-user guide](docs/lever-user-guide.html) | Recruiters and hiring managers: 500 ready-to-use questions |
+| [Business requirements](docs/business-requirements.md) | Purpose, scope, personas, requirements (BR-n), risks, compliance |
+| [Technical requirements](docs/technical-requirements.md) | Functional and non-functional requirements (FR-n, NFR-n), config, traceability to tests |
+| [Architecture](docs/architecture.md) | Components, request flow, design decisions (ADRs), data handling, how to add a tool |
+
+Source code is documented with TSDoc on every exported symbol.
+
 ## Read-only guarantee
 
-`src/lever.ts` has exactly one network call, `fetch(..., { method: "GET" })`. No code path can send
+`src/lever.ts` has exactly one network call, `fetch(..., { method: "GET" })`, and tools only see the
+`LeverReader` interface (`get`, `list`, `download`). Tests assert both. No code path can send
 POST/PUT/PATCH/DELETE, whatever the API key itself is allowed to do. All tools carry `readOnlyHint: true`.
 Ids are validated (`[A-Za-z0-9_-]`) before they are put into URL paths.
 
 ## API key
 
-The key is read at startup, in this order:
+The key is read on the first tool call (and cached), in this order:
 
 1. `LEVER_API_KEY` env var (avoid on shared machines)
 2. macOS Keychain, service `lever-api-key` (override with `LEVER_KEYCHAIN_SERVICE`):
@@ -36,6 +48,28 @@ npm install
 npm run build
 node scripts/smoke.mjs     # spawns the server, lists tools, makes a few calls
 ```
+
+## Development
+
+```bash
+npm run check              # type-check, unit tests, build — run before every commit
+npm test                   # unit tests (vitest), no network or Keychain access
+npm run test:coverage      # with coverage; thresholds: lines/functions/statements 90%, branches 80%
+npm run test:watch         # re-run on change
+node scripts/live-test.mjs # every tool against the real Lever account; prints structure only, never values
+```
+
+| Path | Contents |
+|---|---|
+| `src/index.ts` | Entry point: config → client → server → stdio |
+| `src/config.ts` | Environment variables → typed config |
+| `src/server.ts` | MCP server identity, model instructions, tool registration |
+| `src/tools.ts` | All tool definitions (schemas, descriptions, request mapping) |
+| `src/lever.ts` | GET-only Lever client: auth, rate limit, retries, pagination, downloads |
+| `src/format.ts` | Date conversion, result and error formatting |
+| `src/documents.ts` | PDF/DOCX/HTML/text extraction |
+| `test/` | Unit tests and fictional fixtures |
+| `scripts/` | `save-key.sh`, smoke and live tests, docs build |
 
 `.mcp.json` registers it for Claude Code when opened in this folder. For Claude Desktop or other
 clients, point them at `node /Users/simon/Documents/project-mcp-server-for-lever/dist/index.js`.

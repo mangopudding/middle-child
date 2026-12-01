@@ -1,27 +1,74 @@
 /**
- * Minimal, GET-only client for the Lever API (https://hire.lever.co/developer/documentation).
+ * GET-only HTTP client for the Lever v1 API (https://hire.lever.co/developer/documentation).
  *
- * Read-only is enforced structurally: the only network method in this module is `fetch` with
- * method "GET". There is no code path that can issue POST/PUT/PATCH/DELETE.
+ * **Read-only by construction.** {@link LeverClient} has exactly one network call site,
+ * `rawGet`, and it hard-codes `method: "GET"`. No code path in this module can issue
+ * POST, PUT, PATCH or DELETE, regardless of what the API key itself is permitted to do.
+ *
+ * Other responsibilities:
+ * - Authentication: HTTP Basic, API key as username, blank password ({@link resolveApiKey}).
+ * - Rate limiting: a client-side token bucket below Lever's 10 req/s limit ({@link RateLimiter}).
+ * - Resilience: retries with exponential backoff on 429/503 and network errors ({@link backoffMs}).
+ * - Pagination: follows Lever's opaque `next` cursor ({@link LeverClient.list}).
+ *
+ * Every collaborator (fetch, clock, key source) can be injected, so the client is unit-testable
+ * without network access.
+ *
+ * @module lever
  */
-import { execFile } from "node:child_process";
+import { execFile as execFileCb } from "node:child_process";
 import { promisify } from "node:util";
+import { DEFAULT_BASE_URL, DEFAULT_KEYCHAIN_SERVICE } from "./config.js";
 
-const execFileAsync = promisify(execFile);
-
-export const DEFAULT_BASE_URL = "https://api.lever.co/v1";
-const KEYCHAIN_SERVICE = process.env.LEVER_KEYCHAIN_SERVICE ?? "lever-api-key";
-
+/** A single query-string value. Arrays become repeated parameters (`?tag=a&tag=b`). */
 export type QueryValue = string | number | boolean | undefined | null | Array<string | number>;
+/** Query-string parameters. `undefined`, `null` and `""` values are omitted. */
 export type Query = Record<string, QueryValue>;
 
+/** Lever's list-response envelope. */
 export interface ListPage<T = unknown> {
+  /** Records on this page (or on all pages fetched, for {@link LeverClient.list}). */
   data: T[];
+  /** Opaque cursor for the next page; pass back as `offset`. */
   next?: string;
+  /** Whether more records exist after this page. */
   hasNext?: boolean;
 }
 
+/** A downloaded binary resource (resume, file or offer document). */
+export interface DownloadedFile {
+  bytes: Buffer;
+  /** The `Content-Type` header, or `application/octet-stream` when absent. */
+  contentType: string;
+  /** File name from `Content-Disposition`, when the server sent one. */
+  filename?: string;
+}
+
+/**
+ * The read-only surface the MCP tools depend on. {@link LeverClient} implements it; tests use
+ * stubs. Keeping tools coupled to this interface (not the class) is what lets the tool layer be
+ * tested without HTTP.
+ */
+export interface LeverReader {
+  /** GET a single JSON resource. */
+  get<T = unknown>(path: string, query?: Query): Promise<T>;
+  /** GET a list endpoint, following `next` for up to `maxPages` pages. */
+  list<T = unknown>(path: string, query?: Query, maxPages?: number): Promise<ListPage<T>>;
+  /** GET a binary resource. */
+  download(path: string, query?: Query): Promise<DownloadedFile>;
+}
+
+/**
+ * Error returned by the Lever API (any non-2xx response that is not retried).
+ * Carries Lever's own `code` and `message` from the JSON error body when available.
+ */
 export class LeverApiError extends Error {
+  /**
+   * @param status - HTTP status code.
+   * @param code - Lever error code, e.g. `ResourceNotFound`, or `HTTP<status>` if the body had none.
+   * @param message - Lever's error message, or the HTTP status text.
+   * @param path - URL path that failed (no query string, so no filter values leak into logs).
+   */
   constructor(
     public readonly status: number,
     public readonly code: string,
@@ -33,102 +80,224 @@ export class LeverApiError extends Error {
   }
 }
 
-/** Resolve the API key: LEVER_API_KEY env var first, then the macOS Keychain. Never logged. */
-async function resolveApiKey(): Promise<string> {
-  const fromEnv = process.env.LEVER_API_KEY?.trim();
+// ---------------------------------------------------------------------------------------------
+// API key
+// ---------------------------------------------------------------------------------------------
+
+/** Minimal `execFile` signature, injectable for tests. */
+export type ExecFile = (file: string, args: string[]) => Promise<{ stdout: string }>;
+
+/** Options for {@link resolveApiKey}. All default to the real process environment. */
+export interface KeySourceOptions {
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  keychainService?: string;
+  execFile?: ExecFile;
+}
+
+/**
+ * Resolve the Lever API key without ever logging it.
+ *
+ * Order: the `LEVER_API_KEY` environment variable, then (macOS only) the Keychain item named by
+ * `keychainService`, read with `security find-generic-password -s <service> -w`.
+ *
+ * @throws Error with setup instructions when no key can be found.
+ */
+export async function resolveApiKey(options: KeySourceOptions = {}): Promise<string> {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? process.platform;
+  const service = options.keychainService ?? DEFAULT_KEYCHAIN_SERVICE;
+  const run: ExecFile = options.execFile ?? promisify(execFileCb);
+
+  const fromEnv = env.LEVER_API_KEY?.trim();
   if (fromEnv) return fromEnv;
-  if (process.platform !== "darwin") {
+  if (platform !== "darwin") {
     throw new Error("No Lever API key: set LEVER_API_KEY (Keychain lookup is macOS-only).");
   }
+  let key = "";
   try {
-    const { stdout } = await execFileAsync("security", [
-      "find-generic-password",
-      "-s",
-      KEYCHAIN_SERVICE,
-      "-w",
-    ]);
-    const key = stdout.trim();
-    if (!key) throw new Error("empty");
-    return key;
+    key = (await run("security", ["find-generic-password", "-s", service, "-w"])).stdout.trim();
   } catch {
+    /* fall through to the error below */
+  }
+  if (!key) {
     throw new Error(
-      `No Lever API key found in the macOS Keychain (service "${KEYCHAIN_SERVICE}"). ` +
-        `Copy the key, then: security add-generic-password -U -a "$USER" -s ${KEYCHAIN_SERVICE} -w "$(pbpaste | tr -d '\\n')" ` +
-        `(the interactive -w prompt truncates to 128 chars).`,
+      `No Lever API key found in the macOS Keychain (item "${service}"). ` +
+        `Run "npm run save-key" in this project and paste the key into the dialog.`,
     );
   }
+  return key;
 }
 
-/** Simple token bucket. Lever allows ~10 req/s steady, bursts to 20; we stay under that. */
-class RateLimiter {
-  private tokens: number;
-  private last = Date.now();
-  constructor(
-    private readonly ratePerSec: number,
-    private readonly burst: number,
-  ) {
-    this.tokens = burst;
-  }
-  async take(): Promise<void> {
-    for (;;) {
-      const now = Date.now();
-      this.tokens = Math.min(this.burst, this.tokens + ((now - this.last) / 1000) * this.ratePerSec);
-      this.last = now;
-      if (this.tokens >= 1) {
-        this.tokens -= 1;
-        return;
-      }
-      await sleep(Math.ceil(((1 - this.tokens) / this.ratePerSec) * 1000));
-    }
-  }
-}
+// ---------------------------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------------------------
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Promise-based sleep. */
+export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-function buildUrl(base: string, path: string, query?: Query): URL {
+/**
+ * Join an API root and path, and append query parameters.
+ *
+ * Arrays become repeated parameters, which is how Lever expresses multi-value filters.
+ * `undefined`, `null` and empty-string values are dropped so callers can pass optional
+ * arguments straight through.
+ */
+export function buildUrl(base: string, path: string, query?: Query): URL {
   const url = new URL(base.replace(/\/+$/, "") + (path.startsWith("/") ? path : `/${path}`));
   for (const [k, v] of Object.entries(query ?? {})) {
     if (v === undefined || v === null || v === "") continue;
-    // Lever takes repeated params for multi-value filters: ?tag=a&tag=b
     if (Array.isArray(v)) for (const item of v) url.searchParams.append(k, String(item));
     else url.searchParams.append(k, String(v));
   }
   return url;
 }
 
-export class LeverClient {
-  private keyPromise?: Promise<string>;
-  private readonly limiter = new RateLimiter(8, 15);
-  private readonly maxRetries = 5;
+/**
+ * Delay before retry number `attempt` (0-based): 500 ms doubling per attempt, capped at 30 s,
+ * plus up to 250 ms of jitter so concurrent callers don't retry in lockstep.
+ */
+export function backoffMs(attempt: number, random: () => number = Math.random): number {
+  return Math.min(30_000, 500 * 2 ** attempt) + Math.floor(random() * 250);
+}
 
-  constructor(private readonly baseUrl: string = process.env.LEVER_API_BASE ?? DEFAULT_BASE_URL) {}
+/** Extract a file name from a `Content-Disposition` header, decoding RFC 5987 `filename*=`. */
+export function parseContentDispositionFilename(header: string | null | undefined): string | undefined {
+  if (!header) return undefined;
+  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header);
+  if (!m) return undefined;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return m[1];
+  }
+}
 
-  private authHeader(): Promise<string> {
-    this.keyPromise ??= resolveApiKey().catch((e) => {
-      this.keyPromise = undefined; // allow retry after the user fixes the Keychain
-      throw e;
-    });
-    // Basic auth: API key as username, blank password.
-    return this.keyPromise.then((k) => "Basic " + Buffer.from(`${k}:`).toString("base64"));
+/** Clock used by {@link RateLimiter}; injectable for tests. */
+export interface Clock {
+  now(): number;
+  sleep(ms: number): Promise<void>;
+}
+
+/**
+ * Token-bucket rate limiter.
+ *
+ * Lever allows about 10 requests/second per key with bursts to 20. The default client uses
+ * 8/s with a burst of 15 to leave headroom for other integrations sharing the key.
+ */
+export class RateLimiter {
+  private tokens: number;
+  private last: number;
+
+  /**
+   * @param ratePerSec - Steady-state refill rate.
+   * @param burst - Bucket capacity (maximum requests sent back to back).
+   * @param clock - Time source; defaults to the real clock.
+   */
+  constructor(
+    private readonly ratePerSec: number,
+    private readonly burst: number,
+    private readonly clock: Clock = { now: Date.now, sleep },
+  ) {
+    this.tokens = burst;
+    this.last = clock.now();
   }
 
-  /** The single network primitive. Method is hard-coded to GET. */
-  private async rawGet(path: string, query?: Query, accept = "application/json"): Promise<Response> {
+  /** Resolve when a request may be sent, consuming one token. */
+  async take(): Promise<void> {
+    for (;;) {
+      const now = this.clock.now();
+      this.tokens = Math.min(this.burst, this.tokens + ((now - this.last) / 1000) * this.ratePerSec);
+      this.last = now;
+      if (this.tokens >= 1) {
+        this.tokens -= 1;
+        return;
+      }
+      await this.clock.sleep(Math.ceil(((1 - this.tokens) / this.ratePerSec) * 1000));
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Client
+// ---------------------------------------------------------------------------------------------
+
+/** Options for {@link LeverClient}. Everything is optional; defaults talk to the real API. */
+export interface LeverClientOptions {
+  /** API root. Default: {@link DEFAULT_BASE_URL}. */
+  baseUrl?: string;
+  /** `fetch` implementation. Default: global `fetch`. */
+  fetch?: typeof fetch;
+  /** Supplies the API key. Called lazily on first request; retried if it throws. */
+  apiKey?: () => Promise<string>;
+  /** Sleep used between retries. */
+  sleep?: (ms: number) => Promise<void>;
+  /** Rate limiter, or `null` to disable (tests). Default: 8 req/s, burst 15. */
+  rateLimiter?: RateLimiter | null;
+  /** Retries for 429/503/network errors. Default: 5. */
+  maxRetries?: number;
+  /** Per-request timeout in ms. Default: 60 000. */
+  timeoutMs?: number;
+  /** Jitter source for backoff. */
+  random?: () => number;
+}
+
+/** Read-only Lever API client. See the module documentation for guarantees. */
+export class LeverClient implements LeverReader {
+  private readonly baseUrl: string;
+  private readonly fetchImpl: typeof fetch;
+  private readonly apiKey: () => Promise<string>;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly limiter: RateLimiter | null;
+  private readonly maxRetries: number;
+  private readonly timeoutMs: number;
+  private readonly random: () => number;
+  private authPromise?: Promise<string>;
+
+  constructor(options: LeverClientOptions = {}) {
+    this.baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
+    this.fetchImpl = options.fetch ?? fetch;
+    this.apiKey = options.apiKey ?? (() => resolveApiKey());
+    this.sleep = options.sleep ?? sleep;
+    this.limiter = options.rateLimiter === undefined ? new RateLimiter(8, 15) : options.rateLimiter;
+    this.maxRetries = options.maxRetries ?? 5;
+    this.timeoutMs = options.timeoutMs ?? 60_000;
+    this.random = options.random ?? Math.random;
+  }
+
+  /** Basic-auth header value, resolved once and cached. A failed lookup is not cached. */
+  private authHeader(): Promise<string> {
+    this.authPromise ??= this.apiKey()
+      .then((k) => "Basic " + Buffer.from(`${k}:`).toString("base64"))
+      .catch((e) => {
+        this.authPromise = undefined; // let the next call retry after the user fixes the key
+        throw e;
+      });
+    return this.authPromise;
+  }
+
+  /**
+   * The single network primitive. Method is hard-coded to GET.
+   *
+   * Retries 429 and 503 (honouring `Retry-After` seconds when present) and network errors, up to
+   * `maxRetries` times. Any other non-2xx response becomes a {@link LeverApiError}.
+   */
+  private async rawGet(path: string, query: Query | undefined, accept: string): Promise<Response> {
     const url = buildUrl(this.baseUrl, path, query);
     const auth = await this.authHeader();
     for (let attempt = 0; ; attempt++) {
-      await this.limiter.take();
+      await this.limiter?.take();
       let res: Response;
       try {
-        res = await fetch(url, {
+        res = await this.fetchImpl(url, {
           method: "GET",
           headers: { Authorization: auth, Accept: accept, "User-Agent": "lever-mcp-server/0.1 (read-only)" },
           redirect: "follow",
-          signal: AbortSignal.timeout(60_000),
+          signal: AbortSignal.timeout(this.timeoutMs),
         });
       } catch (err) {
         if (attempt < this.maxRetries) {
-          await sleep(backoff(attempt));
+          await this.sleep(backoffMs(attempt, this.random));
           continue;
         }
         throw err;
@@ -136,7 +305,7 @@ export class LeverClient {
       if ((res.status === 429 || res.status === 503) && attempt < this.maxRetries) {
         const retryAfter = Number(res.headers.get("retry-after"));
         await res.body?.cancel();
-        await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : backoff(attempt));
+        await this.sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : backoffMs(attempt, this.random));
         continue;
       }
       if (!res.ok) {
@@ -155,14 +324,18 @@ export class LeverClient {
     }
   }
 
+  /** @inheritDoc */
   async get<T = unknown>(path: string, query?: Query): Promise<T> {
-    const res = await this.rawGet(path, query);
+    const res = await this.rawGet(path, query, "application/json");
     return (await res.json()) as T;
   }
 
   /**
-   * Fetch one or more pages of a list endpoint. Lever pagination uses an opaque `offset` cursor
-   * taken from the previous response's `next`.
+   * Fetch up to `maxPages` pages of a list endpoint and concatenate their `data`.
+   *
+   * Lever pagination uses an opaque `offset` cursor taken from the previous response's `next`.
+   * The returned `next`/`hasNext` describe what remains after the last page fetched, so callers
+   * can continue later.
    */
   async list<T = unknown>(path: string, query: Query = {}, maxPages = 1): Promise<ListPage<T>> {
     const out: T[] = [];
@@ -177,17 +350,13 @@ export class LeverClient {
     return { data: out, next: page.hasNext ? page.next : undefined, hasNext: page.hasNext ?? false };
   }
 
-  /** Download a binary resource (resume, file, offer document). */
-  async download(path: string, query?: Query): Promise<{ bytes: Buffer; contentType: string; filename?: string }> {
+  /** @inheritDoc */
+  async download(path: string, query?: Query): Promise<DownloadedFile> {
     const res = await this.rawGet(path, query, "*/*");
-    const bytes = Buffer.from(await res.arrayBuffer());
-    const contentType = res.headers.get("content-type") ?? "application/octet-stream";
-    const cd = res.headers.get("content-disposition") ?? "";
-    const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
-    return { bytes, contentType, filename: m ? decodeURIComponent(m[1]) : undefined };
+    return {
+      bytes: Buffer.from(await res.arrayBuffer()),
+      contentType: res.headers.get("content-type") ?? "application/octet-stream",
+      filename: parseContentDispositionFilename(res.headers.get("content-disposition")),
+    };
   }
-}
-
-function backoff(attempt: number): number {
-  return Math.min(30_000, 500 * 2 ** attempt) + Math.floor(Math.random() * 250);
 }

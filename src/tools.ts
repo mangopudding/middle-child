@@ -1,25 +1,50 @@
+/**
+ * MCP tool definitions: maps each read-only Lever capability to a named tool with a validated
+ * input schema, a description written for the model, and read-only annotations.
+ *
+ * Design rules every tool follows:
+ * - **Read-only.** Tools only call {@link LeverReader} methods, which only issue GETs, and every
+ *   tool is annotated `readOnlyHint: true`, `destructiveHint: false`.
+ * - **Validated ids.** Ids that become URL path segments must match `[A-Za-z0-9_-]{1,64}`, so a
+ *   value like `../users` is rejected before any request is made.
+ * - **Friendly dates.** Date filters accept ISO-8601 or epoch ms and are converted with {@link toMs}.
+ * - **Bounded output.** Results pass through {@link okResult}, which truncates oversized output.
+ * - **Errors are results.** Failures become `isError` results via {@link errorResult}; tools never throw.
+ *
+ * @module tools
+ */
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { DEFAULT_MAX_OUTPUT_CHARS } from "./config.js";
 import { extractDocumentText } from "./documents.js";
-import { LeverApiError, type LeverClient, type Query } from "./lever.js";
+import { errorResult, okResult, toMs } from "./format.js";
+import type { LeverReader, Query } from "./lever.js";
 
-const MAX_OUTPUT_CHARS = Number(process.env.LEVER_MAX_OUTPUT_CHARS ?? 100_000);
-const EEO_PII_ENABLED = /^(1|true|yes)$/i.test(process.env.LEVER_ENABLE_EEO_PII ?? "");
+/** Options that change which tools are registered and how results are shaped. */
+export interface ToolOptions {
+  /** Maximum characters per tool result. Default {@link DEFAULT_MAX_OUTPUT_CHARS}. */
+  maxOutputChars?: number;
+  /** Register `lever_list_eeo_responses_pii` (identifiable EEO data). Default `false`. */
+  eeoPiiEnabled?: boolean;
+}
 
 // ---------- shared schema pieces ----------
 
-/** Lever ids are UUIDs; restricting the charset also prevents path injection into the URL. */
-const id = (what: string) =>
-  z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, `invalid ${what} id`).describe(`Lever ${what} id (UUID)`);
+/** Pattern every Lever id must match. Lever ids are UUIDs; this also blocks path injection. */
+export const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** Accept ISO-8601 dates or epoch milliseconds; Lever wants epoch ms. */
+/** Schema for a Lever id used as a URL path segment. */
+const id = (what: string) => z.string().regex(ID_PATTERN, `invalid ${what} id`).describe(`Lever ${what} id (UUID)`);
+
+/** Schema for an optional date filter: ISO-8601 string or epoch milliseconds. */
 const when = (desc: string) =>
   z.union([z.string(), z.number()]).optional().describe(`${desc}. ISO-8601 date/time or epoch milliseconds.`);
 
+/** Schema for a filter Lever accepts several times (values are OR-ed by Lever). */
 const multi = (desc: string) =>
   z.union([z.string(), z.array(z.string())]).optional().describe(`${desc} (one value or an array; multiple values are OR-ed)`);
 
+/** Shared paging arguments for list tools. */
 const paging = {
   limit: z.number().int().min(1).max(100).optional().describe("Page size, 1-100 (Lever default 100)"),
   offset: z.string().optional().describe("Opaque cursor: pass the `next` value from a previous response"),
@@ -32,50 +57,68 @@ const paging = {
     .describe("Follow `next` automatically for up to this many pages (default 1)"),
 };
 
-function toMs(v: string | number | undefined): number | undefined {
-  if (v === undefined || v === "") return undefined;
-  if (typeof v === "number") return v;
-  if (/^\d{10,}$/.test(v)) return Number(v);
-  const t = Date.parse(v);
-  if (Number.isNaN(t)) throw new Error(`Unrecognised date: "${v}" (use ISO-8601 or epoch ms)`);
-  return t;
-}
+/** MCP annotations shared by every tool. */
+export const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+} as const;
 
-// ---------- result helpers ----------
+/** Record kinds served under `/opportunities/:id/<kind>` by `lever_get_opportunity_records`. */
+export const RECORD_KINDS = [
+  "interviews",
+  "panels",
+  "feedback",
+  "notes",
+  "offers",
+  "forms",
+  "referrals",
+  "resumes",
+  "files",
+  "file_actions",
+] as const;
 
-function ok(value: unknown): CallToolResult {
-  let text = JSON.stringify(value, null, 2);
-  if (text.length > MAX_OUTPUT_CHARS) {
-    text =
-      text.slice(0, MAX_OUTPUT_CHARS) +
-      `\n\n…[truncated at ${MAX_OUTPUT_CHARS} chars — narrow the query, lower \`limit\`, or use \`fields\`]`;
-  }
-  return { content: [{ type: "text", text }] };
-}
+/** Record kinds whose list endpoint rejects `limit`/`offset` (verified live: HTTP 400). */
+export const UNPAGED_RECORD_KINDS: ReadonlySet<string> = new Set(["resumes", "files"]);
 
-function fail(err: unknown): CallToolResult {
-  let text: string;
-  if (err instanceof LeverApiError) {
-    const hint =
-      err.status === 401
-        ? " — the API key was rejected. Check the key stored in the Keychain (service lever-api-key)."
-        : err.status === 403
-          ? " — the key lacks permission for this endpoint (or confidential access). A Lever Super Admin can change key permissions."
-          : err.status === 404
-            ? " — not found. Check the id."
-            : "";
-    text = `Lever API error ${err.status} ${err.code} on ${err.path}: ${err.message}${hint}`;
-  } else {
-    text = `Error: ${(err as Error)?.message ?? String(err)}`;
-  }
-  return { content: [{ type: "text", text }], isError: true };
-}
+/** Endpoints served by `lever_get_reference_data`. */
+export const REFERENCE_KINDS = {
+  stages: "/stages",
+  tags: "/tags",
+  sources: "/sources",
+  archive_reasons: "/archive_reasons",
+  disposition_stages: "/disposition_stages",
+  requisition_fields: "/requisition_fields",
+  feedback_templates: "/feedback_templates",
+  form_templates: "/form_templates",
+} as const;
+type ReferenceKind = keyof typeof REFERENCE_KINDS;
 
-const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
+/** Reference kinds that support fetching a single item by id. */
+const REFERENCE_SINGLE_OK: ReadonlySet<string> = new Set([
+  "stages",
+  "archive_reasons",
+  "requisition_fields",
+  "feedback_templates",
+  "form_templates",
+]);
+/** Reference kinds that return one object instead of a paged list. */
+const REFERENCE_UNPAGED: ReadonlySet<string> = new Set(["disposition_stages"]);
 
 // ---------- registration ----------
 
-export function registerTools(server: McpServer, lever: LeverClient): void {
+/**
+ * Register every Lever tool on an MCP server.
+ *
+ * @param server - The MCP server to register on.
+ * @param lever - Read-only Lever access (the real client, or a stub in tests).
+ * @param options - Output limit and whether to expose the EEO-with-PII tool.
+ */
+export function registerTools(server: McpServer, lever: LeverReader, options: ToolOptions = {}): void {
+  const maxChars = options.maxOutputChars ?? DEFAULT_MAX_OUTPUT_CHARS;
+
+  /** Register one tool with shared annotations, result formatting and error handling. */
   const tool = <S extends z.ZodRawShape>(
     name: string,
     title: string,
@@ -85,13 +128,14 @@ export function registerTools(server: McpServer, lever: LeverClient): void {
   ) =>
     server.registerTool(
       name,
-      { title, description, inputSchema, annotations: { title, ...READ_ONLY } },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (async (args: any) => {
+      { title, description, inputSchema, annotations: { title, ...READ_ONLY_ANNOTATIONS } },
+      // The SDK's generic callback type is too deep for TS to infer here; inputs are already
+      // validated against `inputSchema` by the SDK before this runs.
+      (async (args: z.infer<z.ZodObject<S>>) => {
         try {
-          return ok(await run(args));
+          return okResult(await run(args), maxChars);
         } catch (err) {
-          return fail(err);
+          return errorResult(err);
         }
       }) as never,
     );
@@ -201,19 +245,6 @@ export function registerTools(server: McpServer, lever: LeverClient): void {
     (a) => lever.get(`/contacts/${a.contact_id}`),
   );
 
-  const RECORD_KINDS = [
-    "interviews",
-    "panels",
-    "feedback",
-    "notes",
-    "offers",
-    "forms",
-    "referrals",
-    "resumes",
-    "files",
-    "file_actions",
-  ] as const;
-  const UNPAGED_RECORD_KINDS = new Set<string>(["resumes", "files"]); // verified live: 400 on limit/offset
 
   tool(
     "lever_get_opportunity_records",
@@ -450,19 +481,6 @@ export function registerTools(server: McpServer, lever: LeverClient): void {
 
   // ===== Reference / configuration data =====
 
-  const REF_KINDS = {
-    stages: "/stages",
-    tags: "/tags",
-    sources: "/sources",
-    archive_reasons: "/archive_reasons",
-    disposition_stages: "/disposition_stages",
-    requisition_fields: "/requisition_fields",
-    feedback_templates: "/feedback_templates",
-    form_templates: "/form_templates",
-  } as const;
-  const SINGLE_OK = new Set(["stages", "archive_reasons", "requisition_fields", "feedback_templates", "form_templates"]);
-  const UNPAGED = new Set(["disposition_stages"]);
-
   tool(
     "lever_get_reference_data",
     "Get account configuration / reference data",
@@ -470,18 +488,18 @@ export function registerTools(server: McpServer, lever: LeverClient): void {
       "archive reasons, disposition stages, requisition custom fields, feedback (scorecard) templates, " +
       "and profile form templates. Pass id to fetch one item.",
     {
-      kind: z.enum(Object.keys(REF_KINDS) as [keyof typeof REF_KINDS, ...(keyof typeof REF_KINDS)[]]),
+      kind: z.enum(Object.keys(REFERENCE_KINDS) as [ReferenceKind, ...ReferenceKind[]]),
       id: id("item").optional().describe("Fetch one item (stages, archive_reasons, requisition_fields, feedback_templates, form_templates)"),
       archive_reason_type: z.enum(["hired", "non-hired"]).optional().describe("archive_reasons only"),
       ...paging,
     },
     (a) => {
-      const path = REF_KINDS[a.kind];
+      const path = REFERENCE_KINDS[a.kind];
       if (a.id) {
-        if (!SINGLE_OK.has(a.kind)) throw new Error(`Fetching a single item is not supported for ${a.kind}`);
+        if (!REFERENCE_SINGLE_OK.has(a.kind)) throw new Error(`Fetching a single item is not supported for ${a.kind}`);
         return lever.get(`${path}/${a.id}`);
       }
-      if (UNPAGED.has(a.kind)) return lever.get(path);
+      if (REFERENCE_UNPAGED.has(a.kind)) return lever.get(path);
       return lever.list(
         path,
         { type: a.kind === "archive_reasons" ? a.archive_reason_type : undefined, limit: a.limit, offset: a.offset },
@@ -533,7 +551,7 @@ export function registerTools(server: McpServer, lever: LeverClient): void {
     (a) => lever.get("/eeo/responses", { fromDate: toMs(a.from_date), toDate: toMs(a.to_date) }),
   );
 
-  if (EEO_PII_ENABLED) {
+  if (options.eeoPiiEnabled) {
     tool(
       "lever_list_eeo_responses_pii",
       "List EEO responses WITH PII",

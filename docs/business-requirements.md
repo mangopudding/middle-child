@@ -1,0 +1,159 @@
+# Business Requirements: Lever Read-Only Assistant
+
+| | |
+|---|---|
+| **Document** | Business Requirements (BRD) |
+| **Product** | `lever-mcp-server`: a read-only MCP server for the Lever ATS |
+| **Version** | 0.1 (matches server version 0.1.0) |
+| **Status** | Draft for review |
+| **Related** | [Technical Requirements](technical-requirements.md) · [Architecture](architecture.md) · [End-user guide](lever-user-guide.html) |
+
+## 1. Purpose
+
+Recruiters and hiring managers spend a lot of time clicking through Lever to answer simple questions: who is
+at the offer stage, what feedback has a candidate received, which jobs are stalling. This product lets them
+ask those questions in plain English through Claude, which reads the answers from Lever.
+
+The assistant is **read-only**. It can find, summarize, compare and draft. It cannot change anything in
+Lever. Every hiring action still happens in Lever, by a person.
+
+## 2. Background
+
+- Lever is the system of record for candidates, job postings, interviews, feedback, offers and requisitions.
+- The Model Context Protocol (MCP) lets an AI assistant call approved tools. A local MCP server can give
+  Claude controlled access to Lever's API without building a separate application.
+- Candidate data is personal data, and some of it is sensitive: contact details, resumes, compensation and
+  EEO (equal employment opportunity) survey answers. Access has to be deliberate, minimal and auditable.
+
+## 3. Stakeholders
+
+| Stakeholder | Interest |
+|---|---|
+| Recruiters | Faster answers about pipelines, candidates and jobs; less time on manual reporting |
+| Hiring managers | Quick status on their jobs, interview preparation, feedback summaries |
+| Recruiting operations / Lever admins | Owning the API key, permissions and rollout; keeping data clean |
+| Security, privacy and legal | Read-only guarantee, protection of personal and EEO data, compliance |
+| Engineering | Maintainability, testability, low operating cost |
+
+## 4. Personas
+
+**Recruiter.** Manages several jobs and dozens of candidates. Needs pipeline views, candidate lookups,
+source and referral reporting, and draft messages. Covers the majority of the 500 documented use cases
+(370 recruiter-only, 47 shared).
+
+**Hiring manager.** Owns one or a few jobs. Needs briefings, interview preparation, feedback summaries and
+decision support. 130 use cases apply (83 hiring-manager-only, 47 shared).
+
+## 5. Business objectives
+
+| ID | Objective |
+|---|---|
+| BO-1 | Cut the time to answer routine recruiting questions from minutes of navigation to one question. |
+| BO-2 | Give hiring managers self-service status on their jobs without waiting for a recruiter. |
+| BO-3 | Improve hiring quality by making feedback, resumes and history easy to compare and summarize. |
+| BO-4 | Do all of the above with **zero risk of unintended changes** to Lever data. |
+| BO-5 | Protect candidate personal data and keep sensitive categories (EEO, compensation) under control. |
+
+## 6. Scope
+
+### In scope
+
+- Reading Lever data: opportunities (candidates), contacts, interviews, panels, feedback, notes, offers,
+  forms, referrals, resumes and files, postings, requisitions, users, account configuration, deleted records,
+  audit events and EEO responses.
+- Extracting readable text from resumes, attached files and offer letters (PDF, Word, HTML, plain text).
+- Running locally on a user's machine, with Claude as the client.
+- End-user documentation: 500 example questions grouped by task.
+
+### Out of scope
+
+- Any write to Lever: creating, updating, moving, archiving or deleting records; sending email; scheduling.
+- Lever webhooks and real-time notifications.
+- A hosted or shared multi-user service.
+- Replacing Lever's own reporting for official or published figures.
+- OAuth partner-app authorization (an API key is used instead).
+
+## 7. Business requirements
+
+Priorities use MoSCoW: **M**ust, **S**hould, **C**ould.
+
+| ID | Requirement | Priority |
+|---|---|---|
+| BR-1 | The assistant must never create, change or delete data in Lever, whatever the API key permits. | M |
+| BR-2 | Users must be able to find a candidate by email and see their stage, job, owner, source and history. | M |
+| BR-3 | Users must be able to see pipelines by job and stage, including stalled and unowned candidates. | M |
+| BR-4 | Users must be able to read interviews, panels, feedback, notes, forms and referrals for a candidate. | M |
+| BR-5 | Users must be able to read the text of resumes, attachments and offer letters. | M |
+| BR-6 | Users must be able to list and read job postings, including descriptions, application questions and access. | M |
+| BR-7 | Users must be able to read requisitions and headcount. | S |
+| BR-8 | Users must be able to look up Lever users and account configuration (stages, tags, sources, archive reasons, templates) to interpret other data. | M |
+| BR-9 | Users should be able to report on deleted records for data-hygiene and privacy work. | S |
+| BR-10 | Users could read the audit log where the Lever audit add-on is licensed. | C |
+| BR-11 | Users should be able to see **anonymous, aggregate** EEO data for diversity reporting. | S |
+| BR-12 | EEO data linked to named candidates must be **off by default** and only enabled by an administrator for an approved purpose. | M |
+| BR-13 | The API key must be stored securely (not in files, chat or source control) and must never appear in logs or output. | M |
+| BR-14 | Confidential jobs and candidates must stay hidden unless the organization deliberately issues a key with confidential access. | M |
+| BR-15 | Errors must tell the user what went wrong and what to do (for example, a rejected key or missing permission). | S |
+| BR-16 | Large answers must be bounded so one broad question cannot flood the conversation. | S |
+| BR-17 | Recruiters and hiring managers must have plain-language documentation with ready-to-use questions. | M |
+| BR-18 | The product must stay within Lever's API rate limits so other integrations sharing the key are not disrupted. | M |
+
+## 8. Success measures
+
+These are proposed targets to agree with stakeholders, not measured results.
+
+| Measure | Proposed target |
+|---|---|
+| Unintended writes to Lever | 0 (guaranteed by design, see BR-1) |
+| Share of documented use cases that work with the current key | ≥ 90% (currently 474 of 500; the rest need confidential access, the audit add-on or the EEO switch) |
+| Recruiter time spent on weekly pipeline reporting | Measurable reduction after 4 weeks of use (baseline to be captured) |
+| Hiring manager adoption | Majority of active hiring managers ask at least one question per week (to be measured) |
+| Rate-limit incidents caused by the assistant | 0 |
+
+## 9. Assumptions
+
+- Users already have access to Claude, and their organization approves its use with candidate data.
+- An administrator can create a Lever API key with read permissions for the endpoints listed in
+  [Technical Requirements](technical-requirements.md).
+- Users run the server on macOS (Keychain storage). Other platforms can supply the key through an
+  environment variable.
+- Answers are generated from Lever data at the moment of asking; users confirm important details in Lever
+  before acting.
+
+## 10. Constraints
+
+- Lever API: about 10 requests/second per key; confidential access can only be granted when a key is created;
+  some features (audit events) are paid add-ons.
+- The key is shared by everyone using one installation, so every user sees what the key can see. Lever's
+  per-user permissions are **not** applied.
+- The data reaches the AI model chosen by the MCP client. The organization's AI-use and data-processing
+  policies apply.
+
+## 11. Risks and mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Accidental change to Lever data | High | GET-only client; no write code paths; tools annotated read-only; tested (BR-1) |
+| Over-exposure of personal data | High | Data minimization guidance in server instructions; output limits; confidential data off by key; EEO-with-names off by default |
+| Misuse of EEO data in individual decisions | High | Aggregate tool by default; identifiable tool gated by admin switch; user guidance in the playbook |
+| API key leakage | High | Keychain storage; never logged or returned; `.env` files git-ignored |
+| Wrong answers from model summarization | Medium | Users told to verify in Lever; raw records available on request |
+| Shared key sees more than an individual should | Medium | Issue a key with the minimum endpoint permissions; no confidential access unless required |
+| Lever API changes | Low | Live test script exercises every tool; failures surface as clear errors |
+
+## 12. Compliance considerations
+
+- **GDPR / UK GDPR / CCPA.** Supports data subject access requests (BR-2, BR-9) and retention reviews
+  without creating new copies of data at rest. The server stores nothing; output exists only in the user's
+  conversation.
+- **EEO / OFCCP.** EEO data is for aggregate reporting. Identifiable EEO access is off by default (BR-12).
+  Disability data rules vary by jurisdiction.
+- **Least privilege.** The API key should hold read permissions only for the endpoints in use.
+
+## 13. Open questions
+
+1. Should a key with confidential access be issued, and if so, who may use that installation?
+2. Is the Lever audit add-on licensed, and should audit questions be supported?
+3. Who approves enabling the EEO-with-names tool, and for which purposes?
+4. Should the assistant be rolled out to all hiring managers, or to recruiters first?
+5. Is the current API key connected to production or a test account? (Data seen so far is test data.)
