@@ -15,7 +15,8 @@ API and returns JSON or extracted document text.
 Design goals, in priority order:
 
 1. **Cannot write to Lever.** The guarantee lives in code structure, not in key permissions or prompts.
-2. **Minimal data exposure.** Nothing is stored; sensitive tools are opt-in; outputs are bounded.
+2. **Minimal data exposure.** No candidate content is stored (the optional audit log keeps only tool names and
+   Lever ids); sensitive tools are opt-in; outputs are bounded.
 3. **Simple to run.** One process, no database, no network listener, no native dependencies.
 4. **Testable.** Every external dependency can be injected and replaced.
 
@@ -34,7 +35,7 @@ flowchart LR
 
 | Boundary | What crosses it | Controls |
 |---|---|---|
-| Client ↔ server (stdio) | Tool names and arguments in; JSON results out | zod validation; id pattern; output truncation |
+| Client ↔ server (stdio) | Tool names and arguments in; JSON results out; an identity form out and the user's email and role back | zod validation; id pattern; output truncation; form answers validated by the SDK and checked against Lever's users |
 | Server ↔ Lever (HTTPS) | GET requests with Basic auth; JSON and file bytes back | GET-only client; rate limit; timeouts; retries |
 | Server ↔ Keychain | Key read once, held in memory | Never logged or returned |
 | Client ↔ model | Tool results containing personal data | Server instructions on data minimization; organizational AI policy |
@@ -264,6 +265,8 @@ could type any email, and the shared key's access is unchanged.
 | Network failure or timeout | Retried up to 5 times within the 90 s budget; then the error message |
 | Download over the size limit | `DownloadTooLargeError` result naming the size and limit |
 | Unsupported or unreadable document | Successful result with a `note` |
+| User identity unknown (no setting, form declined or unsupported) | `lever_whoami` returns `identified: false` and tells Claude to ask in chat |
+| `mine=true` before the user is known | Error result telling Claude to call `lever_whoami` first |
 | Oversized result | Truncated with a notice |
 
 ## 8. Deployment

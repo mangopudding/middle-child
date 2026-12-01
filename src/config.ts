@@ -38,13 +38,13 @@ export interface ServerConfig {
    */
   timeZone: string;
   /**
-   * Email of the person using this installation, so "my jobs" and "my interviews" can be answered.
-   * Env: `LEVER_USER_EMAIL`. Optional.
+   * Email of the person using this installation. Optional: when unset, `lever_whoami` asks the
+   * user (an MCP form, or in chat) the first time it is needed. Env: `LEVER_USER_EMAIL`.
    */
   userEmail?: string;
   /**
-   * File to append a JSON-lines record of each tool call to (tool, time, outcome, ids; no personal
-   * data). Env: `LEVER_AUDIT_LOG`. Off when unset.
+   * File to append a JSON-lines record of each tool call to (tool, time, outcome, Lever ids; no names,
+   * emails or text). Env: `LEVER_AUDIT_LOG`. Off when unset.
    */
   auditLogPath?: string;
 }

@@ -10,7 +10,8 @@
  * ```
  *
  * Only argument **names** and **Lever ids** are recorded. Free-text values such as emails, names,
- * search text and dates are never written, so the log holds no candidate personal data.
+ * search text and dates are never written. Lever ids are pseudonymous (they identify a record only to
+ * someone with Lever access), so protect the file accordingly; it is created with mode 0600.
  *
  * @module audit
  */

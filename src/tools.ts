@@ -158,6 +158,7 @@ export const USER_ROLES = {
   hiring_manager: "Hiring manager",
   hr: "HR / People team",
 } as const;
+/** A role key: `recruiter`, `hiring_manager` or `hr`. */
 export type UserRole = keyof typeof USER_ROLES;
 
 /** Simple email shape check; Lever does the real match. */

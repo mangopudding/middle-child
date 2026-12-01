@@ -91,7 +91,7 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | NFR-S5 | Error messages include the URL path only, never the query string (which can hold emails or other filter values). | `lever.ts` `LeverApiError` | `lever.test.ts` |
 | NFR-S6 | Errors never include stack traces. | `format.ts` | `format.test.ts` |
 | NFR-S7 | The EEO-with-names tool is not registered unless `LEVER_ENABLE_EEO_PII` is explicitly truthy. | `config.ts`, `tools.ts` | `config.test.ts`, `tools.test.ts` |
-| NFR-S8 | The server stores no candidate data at rest and keeps no cache between calls. | Design | Code review |
+| NFR-S8 | The server stores no candidate content at rest and keeps no cache between calls. The only optional file is the audit log (NFR-S12), which holds tool names and Lever record ids. | Design | Code review |
 | NFR-S9 | Secrets are kept out of source control: `.env*` is git-ignored, and the key is checked against tracked files before each commit. | `.gitignore`; release checklist | Manual |
 | NFR-S10 | Downloads larger than `LEVER_MAX_DOWNLOAD_MB` (default 25) are refused: by `Content-Length` before reading, or as soon as the streamed body passes the limit. | `lever.ts` `download` | `lever.test.ts` |
 | NFR-S11 | `save-key.sh` never places the key on a command line: it reaches `security` (`-i`) and `curl` (`-K -`) on stdin via the shell's built-in `printf`, after a character-set check. | `scripts/save-key.sh` | Manual (stdin mechanisms verified) |
@@ -165,9 +165,11 @@ Verified against the live API, or taken from Lever's documentation:
 
 | Level | What | Command |
 |---|---|---|
-| Unit | Config parsing, formatting, HTTP client (scripted fetch), document extraction (fixtures), every tool through an in-memory MCP client | `npm test` |
+| Unit | Config parsing; time-zone date handling; field selection and size-bounded output; HTTP client (scripted fetch: retries, deadline, download cap); document extraction (fixtures); summary calculations; audit log; every tool and prompt through an in-memory MCP client, including a client that fills in the identity form | `npm test` |
 | Coverage | Thresholds in section 3.3 | `npm run test:coverage` |
 | Type-check | Source and tests | `npm run typecheck` |
+| Lint | `oxlint` with warnings as errors | `npm run lint` |
+| Docs | Committed end-user guide matches a fresh build | `npm run docs:check` |
 | Smoke | Spawns the built server over stdio, lists tools, checks error paths | `node scripts/smoke.mjs` |
 | Live | Calls every tool against the real account; prints only status, counts and field names | `node scripts/live-test.mjs` |
 

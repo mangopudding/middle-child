@@ -90,7 +90,7 @@ clients, point them at `node /Users/simon/Documents/project-mcp-server-for-lever
 | `LEVER_ENABLE_EEO_PII` | off | Registers `lever_list_eeo_responses_pii` (identifiable EEO data) |
 | `LEVER_MAX_OUTPUT_CHARS` | `100000` | Results above this keep whole records only (always valid JSON) |
 | `LEVER_MAX_DOWNLOAD_MB` | `25` | Largest resume/file/offer download accepted |
-| `LEVER_AUDIT_LOG` | (unset) | Path of a JSON-lines log of tool calls (tool, time, outcome, ids; no personal data) |
+| `LEVER_AUDIT_LOG` | (unset) | Path of a JSON-lines log of tool calls (tool, time, outcome, Lever ids; no names, emails or text) |
 | `LEVER_KEYCHAIN_SERVICE` | `lever-api-key` | Keychain item name |
 
 Set these in the `env` block of `.mcp.json` (or your client's MCP settings), then restart the client.

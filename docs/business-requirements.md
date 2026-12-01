@@ -62,6 +62,10 @@ decision support. 130 use cases apply (83 hiring-manager-only, 47 shared).
   forms, referrals, resumes and files, postings, requisitions, users, account configuration, deleted records,
   audit events and EEO responses.
 - Extracting readable text from resumes, attached files and offer letters (PDF, Word, HTML, plain text).
+- Exact summaries computed by the server: candidates per stage and job, time in stage, interviews in a date range.
+- Knowing who the user is for "my" questions, by asking them once (email and role).
+- Ready-made workflows (prompts) such as a Monday briefing and interview preparation.
+- An optional local audit log of tool calls without candidate content.
 - Running locally on a user's machine, with Claude as the client.
 - End-user documentation: 500 example questions grouped by task.
 
@@ -150,7 +154,8 @@ These are proposed targets to agree with stakeholders, not measured results.
 ## 12. Compliance considerations
 
 - **GDPR / UK GDPR / CCPA.** Supports data subject access requests (BR-2, BR-9) and retention reviews
-  without creating new copies of data at rest. The server stores nothing; output exists only in the user's
+  without creating new copies of data at rest. The server stores no candidate content (the optional audit log
+  holds only tool names and Lever record ids, which are pseudonymous personal data); output exists only in the user's
   conversation.
 - **EEO / OFCCP.** EEO data is for aggregate reporting. Identifiable EEO access is off by default (BR-12).
   Disability data rules vary by jurisdiction.
