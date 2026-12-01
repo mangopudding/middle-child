@@ -383,6 +383,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
         if (!answer) {
           return {
             identified: false,
+            setup: restricted ? "restricted" : "standard",
             note:
               "I don't know who the user is yet. Ask them for their Lever email address and whether they are a recruiter, " +
               "hiring manager or HR, then call lever_whoami again with `email` and `role`.",
@@ -399,7 +400,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
       }
       const user = await findUser(email);
       if (!user) {
-        return { identified: false, note: `No Lever user has the email ${email}. Check the spelling, or ask the user for the email they sign in to Lever with.` };
+        return { identified: false, setup: restricted ? "restricted" : "standard", note: `No Lever user has the email ${email}. Check the spelling, or ask the user for the email they sign in to Lever with.` };
       }
       identity = { email, role, source, user };
       return describe(identity);

@@ -59,3 +59,73 @@ writeFileSync(new URL("lever-user-guide.html", root), fixed);
 const by = (k) => records.reduce((a, r) => ((a[r[k]] = (a[r[k]] || 0) + 1), a), {});
 console.log(`Built ${records.length} use cases in ${cats.length} topics. Personas: ${JSON.stringify(by("persona"))}`);
 console.log(`Needs extra setup: ${records.filter((r) => r.needs.length).length}`);
+
+// ---------------------------------------------------------------------------------------------
+// Administrator guide: docs/admin-guide.md → docs/admin-site/index.html (published page)
+//                                          → docs/lever-admin-guide.html (self-contained file)
+// ---------------------------------------------------------------------------------------------
+import { Marked } from "marked";
+
+const USER_GUIDE_URL = "https://claude.ai/artifact/FTrZyjGAzfUwaFppXb3kss";
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const slug = (s) =>
+  s
+    .toLowerCase()
+    .replace(/<[^>]+>/g, "")
+    .replace(/&[a-z]+;/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+function renderAdminGuide({ published }) {
+  const md = readFileSync(new URL("admin-guide.md", root), "utf8");
+  const toc = [];
+  const marked = new Marked({
+    gfm: true,
+    renderer: {
+      heading({ tokens, depth, text }) {
+        const html = this.parser.parseInline(tokens);
+        if (depth === 1) return `<h1>${html}</h1>\n`;
+        const id = slug(text);
+        if (depth === 2) toc.push({ id, html });
+        return `<h${depth} id="${id}">${html}</h${depth}>\n`;
+      },
+      code({ text, lang }) {
+        if (lang === "mermaid") return `<pre class="mermaid">${esc(text)}</pre>\n`;
+        return `<div class="code"><pre><code${lang ? ` class="language-${lang}"` : ""}>${esc(text)}</code></pre></div>\n`;
+      },
+      link({ href, tokens }) {
+        const label = this.parser.parseInline(tokens);
+        if (published && href.endsWith(".md")) return `${label} (<code>docs/${esc(href)}</code> in the repository)`;
+        if (published && href === "lever-user-guide.html") href = USER_GUIDE_URL;
+        return `<a href="${esc(href)}">${label}</a>`;
+      },
+    },
+  });
+  const body = marked
+    .parse(md)
+    .replace(/<table>/g, '<div class="table"><table>')
+    .replace(/<\/table>/g, "</table></div>");
+  const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+  const tpl = readFileSync(new URL("admin-guide.template.html", root), "utf8");
+  return tpl
+    .replace("__VERSION__", version)
+    .replace("__TOC__", toc.map((t) => `<li><a href="#${t.id}">${t.html}</a></li>`).join(""))
+    .replace("__CONTENT__", body);
+}
+
+mkdirSync(new URL("admin-site/", root), { recursive: true });
+writeFileSync(new URL("admin-site/index.html", root), renderAdminGuide({ published: true }).replace("<!--__EXTRA__-->", ""));
+const adminStandalone = renderAdminGuide({ published: false })
+  .replace(
+    "<!--__EXTRA__-->",
+    '<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>\n' +
+      '<script>if (window.mermaid) mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "neutral" });</script>',
+  );
+writeFileSync(
+  new URL("lever-admin-guide.html", root),
+  '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
+    adminStandalone.replace(/<\/style>/, "</style>\n</head>\n<body>") +
+    "\n</body>\n</html>\n",
+);
+console.log("Built the administrator guide (docs/lever-admin-guide.html, docs/admin-site/index.html).");

@@ -385,6 +385,7 @@ describe("lever_whoami", () => {
     await setup();
     const r = await ctx.json("lever_whoami");
     expect(r.identified).toBe(false);
+    expect(r.setup).toBe("standard");
     expect(r.note).toMatch(/Ask them for their Lever email.*role/);
     expect(lever.calls).toHaveLength(0);
   });

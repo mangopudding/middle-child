@@ -1,0 +1,167 @@
+<title>Lever Assistant Administrator Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Installing, configuring and operating the read-only Lever assistant: keys, two setups, security model and runbooks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky top bar, section index on the left, one readable column of runbook content. Same palette as the end-user guide. */
+:root {
+  --paper: #f5f6f2;
+  --surface: #ffffff;
+  --ink: #17222a;
+  --muted: #59646c;
+  --line: #dbe0da;
+  --accent: #1d6b56;
+  --accent-soft: #e2efe9;
+  --code-bg: #1b2328;
+  --code-ink: #e3ebe6;
+  --flag: #9a4f16;
+  --flag-soft: #f8ebdf;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #11171b; --surface: #182126; --ink: #e5ebe6; --muted: #9aa7ad; --line: #283439;
+    --accent: #63c2a1; --accent-soft: #1b3a31; --code-bg: #0c1114; --code-ink: #dbe5df;
+    --flag: #e6a466; --flag-soft: #3a2a1c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #11171b; --surface: #182126; --ink: #e5ebe6; --muted: #9aa7ad; --line: #283439;
+  --accent: #63c2a1; --accent-soft: #1b3a31; --code-bg: #0c1114; --code-ink: #dbe5df;
+  --flag: #e6a466; --flag-soft: #3a2a1c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.6; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 14px; padding-block: 10px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 1.02rem; color: var(--ink); text-decoration: none; }
+.badge { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; }
+.ver { margin-left: auto; font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+
+.layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 40px; align-items: start; padding-block: 28px 56px; }
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 72px); max-height: calc(100vh - 96px); overflow: auto; }
+.toc p { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; counter-reset: none; }
+.toc a { display: block; padding: 5px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 0.88rem; }
+.toc a:hover { background: var(--accent-soft); }
+.toc a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+.doc { min-width: 0; max-width: 78ch; }
+.doc h1 { font-family: var(--display); font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.1; letter-spacing: -0.01em; margin: 0 0 12px; text-wrap: balance; }
+.doc h1 + p { font-size: 1.05rem; color: var(--muted); }
+.doc h2 { font-family: var(--display); font-size: 1.45rem; line-height: 1.2; margin: 44px 0 12px; padding-top: 22px; border-top: 1px solid var(--line); scroll-margin-top: 76px; text-wrap: balance; }
+.doc h3 { font-family: var(--display); font-size: 1.08rem; margin: 26px 0 8px; scroll-margin-top: 76px; }
+.doc p, .doc li { max-width: 72ch; }
+.doc ul, .doc ol { padding-left: 22px; }
+.doc li + li { margin-top: 4px; }
+.doc ul:has(input[type="checkbox"]) { list-style: none; padding-left: 4px; }
+.doc input[type="checkbox"] { accent-color: var(--accent); margin-right: 8px; vertical-align: -2px; }
+.doc code { font-family: var(--mono); font-size: 0.84em; background: var(--accent-soft); color: var(--ink); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+.doc strong { font-weight: 600; }
+
+.code { position: relative; margin: 14px 0; }
+.code pre { margin: 0; background: var(--code-bg); color: var(--code-ink); border-radius: var(--radius); padding: 14px 16px; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; }
+.code pre code { background: none; color: inherit; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.code .lang { position: absolute; top: 8px; left: 14px; font-family: var(--mono); font-size: 0.68rem; color: var(--muted); display: none; }
+.copy { position: absolute; top: 8px; right: 8px; font: 600 0.75rem var(--body); border: 1px solid #3a474e; background: #24303a; color: var(--code-ink); border-radius: 6px; padding: 3px 9px; cursor: pointer; opacity: 0.85; }
+.copy:hover { opacity: 1; }
+.copy.done { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.table { overflow-x: auto; margin: 14px 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.doc table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 0.88rem; }
+.doc th, .doc td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.doc th { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--paper); }
+.doc tr:last-child td { border-bottom: 0; }
+
+pre.mermaid { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; overflow-x: auto; text-align: center; color: var(--ink); }
+
+.note { border-left: 3px solid var(--flag); background: var(--flag-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; }
+footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; padding-block: 22px 40px; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 8px; font-size: 0.88rem; z-index: 20; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .toc { position: static; max-height: none; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 12px; }
+  .toc ol { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); }
+}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="6" fill="var(--accent)"/><path d="M7 8.5h12M7 13h8.5M7 17.5h5" stroke="var(--surface)" stroke-width="2.2" stroke-linecap="round"/></svg>
+      Lever Assistant
+    </a>
+    <span class="badge">Administrator guide</span>
+    <span class="ver">server __VERSION__</span>
+  </div>
+</header>
+
+<div class="wrap layout" id="top">
+  <nav class="toc" aria-label="Sections">
+    <p>Sections</p>
+    <ol>__TOC__</ol>
+  </nav>
+  <main class="doc" id="doc">
+__CONTENT__
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">Generated from docs/admin-guide.md in the lever-mcp-server repository. Edit the Markdown, then run npm run build:docs.</div>
+</footer>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  // Copy buttons on command blocks.
+  const toast = (msg) => {
+    const t = document.getElementById("toast");
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 1800);
+  };
+  document.querySelectorAll(".code").forEach((box) => {
+    const code = box.querySelector("code");
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "copy"; btn.textContent = "Copy";
+    btn.setAttribute("aria-label", "Copy this block");
+    btn.addEventListener("click", () => {
+      const done = () => { btn.textContent = "Copied"; btn.classList.add("done"); setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1500); };
+      const fallback = () => {
+        const r = document.createRange(); r.selectNodeContents(code);
+        const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+        toast("Selected. Press Ctrl+C or ⌘C to copy.");
+      };
+      try { navigator.clipboard.writeText(code.textContent).then(done, fallback); } catch { fallback(); }
+    });
+    box.appendChild(btn);
+  });
+
+  // Highlight the section in view.
+  const links = [...document.querySelectorAll(".toc a")];
+  const byId = new Map(links.map((a) => [a.getAttribute("href").slice(1), a]));
+  const heads = [...document.querySelectorAll(".doc h2[id]")];
+  const mark = () => {
+    let current = heads[0];
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) current = h;
+    links.forEach((a) => a.classList.toggle("on", a === byId.get(current?.id)));
+  };
+  addEventListener("scroll", mark, { passive: true });
+  mark();
+})();
+</script>
+<!--__EXTRA__-->

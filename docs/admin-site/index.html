@@ -1,0 +1,645 @@
+<title>Lever Assistant Administrator Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Installing, configuring and operating the read-only Lever assistant: keys, two setups, security model and runbooks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky top bar, section index on the left, one readable column of runbook content. Same palette as the end-user guide. */
+:root {
+  --paper: #f5f6f2;
+  --surface: #ffffff;
+  --ink: #17222a;
+  --muted: #59646c;
+  --line: #dbe0da;
+  --accent: #1d6b56;
+  --accent-soft: #e2efe9;
+  --code-bg: #1b2328;
+  --code-ink: #e3ebe6;
+  --flag: #9a4f16;
+  --flag-soft: #f8ebdf;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #11171b; --surface: #182126; --ink: #e5ebe6; --muted: #9aa7ad; --line: #283439;
+    --accent: #63c2a1; --accent-soft: #1b3a31; --code-bg: #0c1114; --code-ink: #dbe5df;
+    --flag: #e6a466; --flag-soft: #3a2a1c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #11171b; --surface: #182126; --ink: #e5ebe6; --muted: #9aa7ad; --line: #283439;
+  --accent: #63c2a1; --accent-soft: #1b3a31; --code-bg: #0c1114; --code-ink: #dbe5df;
+  --flag: #e6a466; --flag-soft: #3a2a1c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.6; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 14px; padding-block: 10px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 1.02rem; color: var(--ink); text-decoration: none; }
+.badge { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; }
+.ver { margin-left: auto; font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+
+.layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 40px; align-items: start; padding-block: 28px 56px; }
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 72px); max-height: calc(100vh - 96px); overflow: auto; }
+.toc p { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; counter-reset: none; }
+.toc a { display: block; padding: 5px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 0.88rem; }
+.toc a:hover { background: var(--accent-soft); }
+.toc a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+.doc { min-width: 0; max-width: 78ch; }
+.doc h1 { font-family: var(--display); font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.1; letter-spacing: -0.01em; margin: 0 0 12px; text-wrap: balance; }
+.doc h1 + p { font-size: 1.05rem; color: var(--muted); }
+.doc h2 { font-family: var(--display); font-size: 1.45rem; line-height: 1.2; margin: 44px 0 12px; padding-top: 22px; border-top: 1px solid var(--line); scroll-margin-top: 76px; text-wrap: balance; }
+.doc h3 { font-family: var(--display); font-size: 1.08rem; margin: 26px 0 8px; scroll-margin-top: 76px; }
+.doc p, .doc li { max-width: 72ch; }
+.doc ul, .doc ol { padding-left: 22px; }
+.doc li + li { margin-top: 4px; }
+.doc ul:has(input[type="checkbox"]) { list-style: none; padding-left: 4px; }
+.doc input[type="checkbox"] { accent-color: var(--accent); margin-right: 8px; vertical-align: -2px; }
+.doc code { font-family: var(--mono); font-size: 0.84em; background: var(--accent-soft); color: var(--ink); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+.doc strong { font-weight: 600; }
+
+.code { position: relative; margin: 14px 0; }
+.code pre { margin: 0; background: var(--code-bg); color: var(--code-ink); border-radius: var(--radius); padding: 14px 16px; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; }
+.code pre code { background: none; color: inherit; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.code .lang { position: absolute; top: 8px; left: 14px; font-family: var(--mono); font-size: 0.68rem; color: var(--muted); display: none; }
+.copy { position: absolute; top: 8px; right: 8px; font: 600 0.75rem var(--body); border: 1px solid #3a474e; background: #24303a; color: var(--code-ink); border-radius: 6px; padding: 3px 9px; cursor: pointer; opacity: 0.85; }
+.copy:hover { opacity: 1; }
+.copy.done { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.table { overflow-x: auto; margin: 14px 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.doc table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 0.88rem; }
+.doc th, .doc td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.doc th { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--paper); }
+.doc tr:last-child td { border-bottom: 0; }
+
+pre.mermaid { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; overflow-x: auto; text-align: center; color: var(--ink); }
+
+.note { border-left: 3px solid var(--flag); background: var(--flag-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; }
+footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; padding-block: 22px 40px; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 8px; font-size: 0.88rem; z-index: 20; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .toc { position: static; max-height: none; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 12px; }
+  .toc ol { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); }
+}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="6" fill="var(--accent)"/><path d="M7 8.5h12M7 13h8.5M7 17.5h5" stroke="var(--surface)" stroke-width="2.2" stroke-linecap="round"/></svg>
+      Lever Assistant
+    </a>
+    <span class="badge">Administrator guide</span>
+    <span class="ver">server 0.5.0</span>
+  </div>
+</header>
+
+<div class="wrap layout" id="top">
+  <nav class="toc" aria-label="Sections">
+    <p>Sections</p>
+    <ol><li><a href="#1-at-a-glance">1. At a glance</a></li><li><a href="#2-roles-and-responsibilities">2. Roles and responsibilities</a></li><li><a href="#3-before-you-start">3. Before you start</a></li><li><a href="#4-decide-who-gets-which-setup">4. Decide who gets which setup</a></li><li><a href="#5-create-the-lever-api-keys">5. Create the Lever API keys</a></li><li><a href="#6-install-on-a-mac">6. Install on a Mac</a></li><li><a href="#7-save-the-key-on-each-mac">7. Save the key on each Mac</a></li><li><a href="#8-connect-the-claude-app">8. Connect the Claude app</a></li><li><a href="#9-verify-each-user">9. Verify each user</a></li><li><a href="#10-configuration-reference">10. Configuration reference</a></li><li><a href="#11-security-model">11. Security model</a></li><li><a href="#12-audit-logging">12. Audit logging</a></li><li><a href="#13-operations">13. Operations</a></li><li><a href="#14-troubleshooting">14. Troubleshooting</a></li><li><a href="#15-known-limitations">15. Known limitations</a></li></ol>
+  </nav>
+  <main class="doc" id="doc">
+<h1>Lever Assistant Administrator Guide</h1>
+<p>For IT and Security teams who install, configure and operate the Lever assistant for recruiters and hiring
+managers. Covers server version <strong>0.5.0</strong>.</p>
+<p>Related: <a href="https://claude.ai/artifact/FTrZyjGAzfUwaFppXb3kss">End-user guide</a> · Business requirements (<code>docs/business-requirements.md</code> in the repository) ·
+Technical requirements (<code>docs/technical-requirements.md</code> in the repository) · Architecture (<code>docs/architecture.md</code> in the repository)</p>
+<h2 id="1-at-a-glance">1. At a glance</h2>
+<p>The Lever assistant lets recruiters and hiring managers ask Claude questions about Lever in plain English.
+It is a small program (an MCP server) that runs <strong>on each user&#39;s Mac</strong>, started by the Claude app. It reads
+from the Lever API and never writes to it.</p>
+<pre class="mermaid">flowchart LR
+  U[Recruiter or hiring manager] --&gt; C[Claude Desktop or Claude Code]
+  C &lt;--&gt;|stdio, same Mac| S[Lever assistant&lt;br/&gt;node dist/index.js]
+  S --&gt;|HTTPS GET only| L[(Lever API)]
+  S --&gt;|reads key once| K[(macOS Keychain)]
+  C &lt;--&gt;|questions and answers| M[Claude model]</pre>
+<div class="table"><table>
+<thead>
+<tr>
+<th>It does</th>
+<th>It does not</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Read candidates, jobs, interviews, feedback, offers, requisitions, users and account settings</td>
+<td>Create, change, move, archive or delete anything in Lever</td>
+</tr>
+<tr>
+<td>Read the text of resumes, attachments and offer letters</td>
+<td>Send email, schedule interviews or make offers</td>
+</tr>
+<tr>
+<td>Calculate pipeline counts, time in stage and interview lists</td>
+<td>Store candidate data on disk</td>
+</tr>
+<tr>
+<td>Ask users who they are, for &quot;my jobs&quot; questions</td>
+<td>Authenticate users or apply Lever&#39;s per-person permissions</td>
+</tr>
+</tbody></table></div>
+<p><strong>What leaves the Mac:</strong> HTTPS requests to <code>api.lever.co</code>, and the answers Claude shows the user, which travel
+to the Claude model like any other conversation. Your organization&#39;s AI-use and data-processing policies
+apply to that second flow.</p>
+<h2 id="2-roles-and-responsibilities">2. Roles and responsibilities</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Responsible for</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>IT</strong></td>
+<td>Installing and updating the assistant on Macs, saving keys, connecting the Claude app, offboarding</td>
+</tr>
+<tr>
+<td><strong>Security</strong></td>
+<td>Approving key permissions, reviewing the security model (section 11), audit log retention, incident response</td>
+</tr>
+<tr>
+<td><strong>Lever Super Admin</strong></td>
+<td>Creating, rotating and revoking the two API keys</td>
+</tr>
+<tr>
+<td><strong>Recruiting Operations</strong></td>
+<td>Maintaining the list of restricted-setup users; first-line user support</td>
+</tr>
+<tr>
+<td><strong>HR / Compliance</strong></td>
+<td>Approving the purpose for EEO data linked to names; reviewing who has the restricted setup</td>
+</tr>
+</tbody></table></div>
+<h2 id="3-before-you-start">3. Before you start</h2>
+<ul>
+<li><input disabled="" type="checkbox"> macOS (the key is stored in the macOS Keychain)</li>
+<li><input disabled="" type="checkbox"> Node.js 20 or later. Note its absolute path with <code>which node</code>; Claude Desktop needs it</li>
+<li><input disabled="" type="checkbox"> Claude Desktop or Claude Code installed and signed in for each user</li>
+<li><input disabled="" type="checkbox"> Access to this repository (or a release copy of it)</li>
+<li><input disabled="" type="checkbox"> A Lever Super Admin available to create the API keys (section 5)</li>
+<li><input disabled="" type="checkbox"> The approved list of restricted-setup users from Recruiting Operations</li>
+</ul>
+<h2 id="4-decide-who-gets-which-setup">4. Decide who gets which setup</h2>
+<p>Everyone gets the assistant. Each person gets <strong>one</strong> of two setups.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th></th>
+<th>Standard</th>
+<th>Restricted</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Who</td>
+<td>All recruiters and hiring managers</td>
+<td>Named recruiting-ops, HR and compliance users only</td>
+</tr>
+<tr>
+<td><code>LEVER_PROFILE</code></td>
+<td><code>standard</code> (also the default)</td>
+<td><code>restricted</code></td>
+</tr>
+<tr>
+<td>API key</td>
+<td>Standard key</td>
+<td>Restricted key</td>
+</tr>
+<tr>
+<td>Keychain item</td>
+<td><code>lever-api-key</code></td>
+<td><code>lever-api-key-restricted</code></td>
+</tr>
+<tr>
+<td>Confidential jobs and candidates</td>
+<td>Never</td>
+<td>Yes, with <code>LEVER_INCLUDE_CONFIDENTIAL=true</code></td>
+</tr>
+<tr>
+<td>EEO answers linked to names</td>
+<td>Never</td>
+<td>Yes, with <code>LEVER_ENABLE_EEO_PII=true</code>, for the approved purpose</td>
+</tr>
+<tr>
+<td>Lever audit log</td>
+<td>No</td>
+<td>Yes, once the key has the audit events permission</td>
+</tr>
+</tbody></table></div>
+<p>Hiring managers must never get the restricted setup: individual EEO answers must stay away from people who make
+hiring decisions.</p>
+<h2 id="5-create-the-lever-api-keys">5. Create the Lever API keys</h2>
+<p>A Lever Super Admin creates both keys in <strong>Lever → Settings → Integrations and API → API Credentials</strong>.</p>
+<h3 id="permissions">Permissions</h3>
+<p>Grant <strong>read</strong> access only. Never grant write access; the assistant never uses it, and a leaked key with write
+access could change hiring data.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Lever endpoint group</th>
+<th>Standard key</th>
+<th>Restricted key</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Opportunities, contacts, applications</td>
+<td>Read</td>
+<td>Read</td>
+</tr>
+<tr>
+<td>Interviews, panels, feedback, notes, offers, forms, referrals</td>
+<td>Read</td>
+<td>Read</td>
+</tr>
+<tr>
+<td>Resumes and files</td>
+<td>Read</td>
+<td>Read</td>
+</tr>
+<tr>
+<td>Postings, requisitions, requisition fields</td>
+<td>Read</td>
+<td>Read</td>
+</tr>
+<tr>
+<td>Users, stages, tags, sources, archive reasons, feedback and form templates</td>
+<td>Read</td>
+<td>Read</td>
+</tr>
+<tr>
+<td>EEO responses (anonymous)</td>
+<td>Read</td>
+<td>Read</td>
+</tr>
+<tr>
+<td>EEO responses with PII</td>
+<td><strong>No</strong></td>
+<td>Read</td>
+</tr>
+<tr>
+<td>Audit events</td>
+<td><strong>No</strong></td>
+<td>Read</td>
+</tr>
+<tr>
+<td><strong>Confidential access</strong> (set only at creation)</td>
+<td><strong>Off</strong></td>
+<td><strong>On</strong></td>
+</tr>
+<tr>
+<td>Any write permission</td>
+<td><strong>No</strong></td>
+<td><strong>No</strong></td>
+</tr>
+</tbody></table></div>
+<p>Confidential access can only be chosen when a key is created. To change it, create a new key.</p>
+<h3 id="handling-the-keys">Handling the keys</h3>
+<ul>
+<li>Name them so their purpose is clear, for example <code>Lever assistant – standard</code> and <code>Lever assistant – restricted</code>.</li>
+<li>Keys are about 645 characters long. Copy them straight from Lever into the save step in section 7.</li>
+<li>Never send a key by email, chat or ticket. If you must move one between people, use your password manager&#39;s
+secure sharing.</li>
+<li>Record who created each key and when, for rotation (section 13).</li>
+</ul>
+<h2 id="6-install-on-a-mac">6. Install on a Mac</h2>
+<p>Install to a location users cannot edit, so the standard setup&#39;s protections in the code stay intact.</p>
+<div class="code"><pre><code class="language-bash">sudo mkdir -p "/Library/Application Support/LeverAssistant"
+sudo git clone &lt;repository-url&gt; "/Library/Application Support/LeverAssistant/server"
+cd "/Library/Application Support/LeverAssistant/server"
+sudo npm ci
+sudo npm run build</code></pre></div>
+<p>Optionally confirm the build before locking the folder (the tests write a cache, so run them now):</p>
+<div class="code"><pre><code class="language-bash">sudo npm run check
+sudo node scripts/smoke.mjs</code></pre></div>
+<p><code>smoke.mjs</code> starts the server and lists its tools. The first line names the setup and time zone.</p>
+<p>Then make the folder read-only for users:</p>
+<div class="code"><pre><code class="language-bash">sudo chown -R root:wheel "/Library/Application Support/LeverAssistant"
+sudo chmod -R go-w "/Library/Application Support/LeverAssistant"</code></pre></div>
+<h2 id="7-save-the-key-on-each-mac">7. Save the key on each Mac</h2>
+<p>The key goes into the <strong>user&#39;s</strong> login Keychain, so run this in the user&#39;s own session (screen-share, or
+during setup at their desk). It opens a macOS dialog with a hidden field; paste the key and click <strong>Save</strong>.</p>
+<div class="code"><pre><code class="language-bash">cd "/Library/Application Support/LeverAssistant/server"
+npm run save-key              # standard users
+npm run save-key:restricted   # restricted users</code></pre></div>
+<p>Expected output:</p>
+<div class="code"><pre><code class="language-text">Saved to Keychain item 'lever-api-key' (645 chars).
+Lever check: 200 OK, key works.</code></pre></div>
+<p>The script never shows the key and never puts it on a command line. It refuses input that looks like a
+command or contains spaces, and it checks the full length was stored.</p>
+<p>Do <strong>not</strong> use <code>security add-generic-password … -w</code> on its own: its prompt silently cuts input at 128
+characters and the key then fails with <code>401 Invalid API key</code>.</p>
+<h2 id="8-connect-the-claude-app">8. Connect the Claude app</h2>
+<p>Use the <strong>absolute</strong> path to <code>node</code> (from <code>which node</code>). Claude Desktop does not use the shell&#39;s <code>PATH</code>.</p>
+<h3 id="claude-desktop">Claude Desktop</h3>
+<p>Edit <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> for the user and add an entry under
+<code>mcpServers</code>. Keep any entries already there.</p>
+<p>Standard:</p>
+<div class="code"><pre><code class="language-json">{
+  "mcpServers": {
+    "lever-readonly": {
+      "command": "/usr/local/bin/node",
+      "args": ["/Library/Application Support/LeverAssistant/server/dist/index.js"],
+      "env": {
+        "LEVER_PROFILE": "standard",
+        "LEVER_USER_EMAIL": "first.last@example.com"
+      }
+    }
+  }
+}</code></pre></div>
+<p>Restricted:</p>
+<div class="code"><pre><code class="language-json">{
+  "mcpServers": {
+    "lever-readonly": {
+      "command": "/usr/local/bin/node",
+      "args": ["/Library/Application Support/LeverAssistant/server/dist/index.js"],
+      "env": {
+        "LEVER_PROFILE": "restricted",
+        "LEVER_INCLUDE_CONFIDENTIAL": "true",
+        "LEVER_ENABLE_EEO_PII": "true",
+        "LEVER_USER_EMAIL": "first.last@example.com",
+        "LEVER_AUDIT_LOG": "/Users/&lt;user&gt;/Library/Logs/LeverAssistant/audit.jsonl"
+      }
+    }
+  }
+}</code></pre></div>
+<p><code>LEVER_USER_EMAIL</code> is optional. Setting it to the user&#39;s Lever email skips the &quot;who are you?&quot; question.
+Set <code>LEVER_ENABLE_EEO_PII</code> only after HR / Compliance has approved the purpose.</p>
+<p>Quit and reopen Claude Desktop after editing.</p>
+<h3 id="claude-code">Claude Code</h3>
+<p>Register the server once per user, at user scope:</p>
+<div class="code"><pre><code class="language-bash">claude mcp add lever-readonly --scope user \
+  -e LEVER_PROFILE=standard \
+  -- /usr/local/bin/node "/Library/Application Support/LeverAssistant/server/dist/index.js"</code></pre></div>
+<p>For restricted users, use <code>-e LEVER_PROFILE=restricted</code> and add the other variables from the restricted
+example above with more <code>-e NAME=value</code> flags. Restart Claude Code afterwards.</p>
+<p>The repository&#39;s own <code>.mcp.json</code> is for developers working in the repository. It uses the standard setup and a
+developer&#39;s local path; do not deploy it to users.</p>
+<h2 id="9-verify-each-user">9. Verify each user</h2>
+<ol>
+<li>Open the Claude app and ask: <strong>&quot;Which Lever setup am I using, and who am I in Lever?&quot;</strong>
+Claude calls <code>lever_whoami</code>, which always reports the setup (<code>standard</code> or <code>restricted</code>) and, once the user
+is identified, their Lever name and role.</li>
+<li>Ask: <strong>&quot;Which job postings are currently published?&quot;</strong> A list means the key works.</li>
+<li>Standard users only: ask <strong>&quot;Show confidential candidates.&quot;</strong> Claude should say confidential records aren&#39;t
+available in this setup.</li>
+<li>Restricted users only: ask <strong>&quot;How many confidential postings are there?&quot;</strong> It should answer without an error.</li>
+</ol>
+<h2 id="10-configuration-reference">10. Configuration reference</h2>
+<p>All settings are environment variables in the Claude app&#39;s server entry (section 8).</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>LEVER_PROFILE</code></td>
+<td><code>standard</code></td>
+<td><code>standard</code> or <code>restricted</code>. Anything else, or unset, is <code>standard</code>.</td>
+</tr>
+<tr>
+<td><code>LEVER_KEYCHAIN_SERVICE</code></td>
+<td><code>lever-api-key</code> / <code>lever-api-key-restricted</code></td>
+<td>Keychain item holding the key; defaults by setup.</td>
+</tr>
+<tr>
+<td><code>LEVER_API_KEY</code></td>
+<td>(unset)</td>
+<td>Key supplied directly instead of the Keychain. Avoid: it is visible to anything that can read the app&#39;s environment.</td>
+</tr>
+<tr>
+<td><code>LEVER_USER_EMAIL</code></td>
+<td>(unset)</td>
+<td>The user&#39;s Lever email; skips the identity question.</td>
+</tr>
+<tr>
+<td><code>LEVER_INCLUDE_CONFIDENTIAL</code></td>
+<td>off</td>
+<td>Restricted only. Include confidential records by default.</td>
+</tr>
+<tr>
+<td><code>LEVER_ENABLE_EEO_PII</code></td>
+<td>off</td>
+<td>Restricted only. Enables EEO answers linked to names.</td>
+</tr>
+<tr>
+<td><code>LEVER_AUDIT_LOG</code></td>
+<td>(unset)</td>
+<td>File for the local audit log (section 12). Its folder must already exist.</td>
+</tr>
+<tr>
+<td><code>LEVER_TIMEZONE</code></td>
+<td>the Mac&#39;s zone</td>
+<td>IANA time zone used for dates such as <code>2026-03-31</code>.</td>
+</tr>
+<tr>
+<td><code>LEVER_API_BASE</code></td>
+<td><code>https://api.lever.co/v1</code></td>
+<td>API root. EU-hosted Lever accounts use <code>https://api.eu.lever.co/v1</code>.</td>
+</tr>
+<tr>
+<td><code>LEVER_MAX_OUTPUT_CHARS</code></td>
+<td><code>100000</code></td>
+<td>Size limit for one answer.</td>
+</tr>
+<tr>
+<td><code>LEVER_MAX_DOWNLOAD_MB</code></td>
+<td><code>25</code></td>
+<td>Largest resume, file or offer document read.</td>
+</tr>
+</tbody></table></div>
+<h2 id="11-security-model">11. Security model</h2>
+<p><strong>Layered protection for the standard setup.</strong> The primary control is the <strong>standard key</strong>: without
+confidential access or the EEO-with-PII and audit permissions, Lever itself refuses those requests. The
+secondary control is the code: in the standard setup the server ignores the sensitive settings, never offers
+the EEO-with-names tool, and rejects requests for confidential records before they reach Lever. Users control
+their own Macs and could edit settings, so treat the key as the boundary and the code as defence in depth.</p>
+<p><strong>Read-only by construction.</strong> The server has a single network call and it always uses HTTP GET. There is no
+code path that writes to Lever. Tests check this. Granting the key read-only permissions (section 5) makes the
+same guarantee at Lever&#39;s end.</p>
+<p><strong>Keys.</strong> Stored in the user&#39;s login Keychain and read once when Claude first needs Lever. Never logged,
+never shown, never placed on a command line by the setup script. The user can read their own Keychain, so
+anyone with a Mac&#39;s standard setup can, in principle, extract the standard key. Its read-only, non-confidential
+permissions limit what that exposes.</p>
+<p><strong>Data on the Mac.</strong> No candidate data is written to disk. Answers exist only in the Claude conversation.
+The optional audit log (section 12) holds tool names and Lever record ids only.</p>
+<p><strong>Identity is not authentication.</strong> &quot;Who are you?&quot; sets defaults for &quot;my jobs&quot;. Anyone could type any email.
+Access is decided by the setup and its key, not by the email entered.</p>
+<p><strong>Untrusted content.</strong> Resumes and candidate form answers are treated as data. The assistant has no write tools,
+so text planted in a resume cannot make it change anything in Lever.</p>
+<p><strong>EEO data.</strong> Anonymous totals are available in both setups. Answers linked to names are available only in the
+restricted setup, only when switched on, and only for the purpose HR / Compliance approved.</p>
+<p><strong>Rate limits.</strong> Each server stays under 8 requests per second, below Lever&#39;s 10 per key. Every Claude session
+starts its own server, and everyone with the same setup shares one key, so heavy simultaneous use can still
+reach Lever&#39;s limit; the server waits and retries for up to 90 seconds before reporting it.</p>
+<h2 id="12-audit-logging">12. Audit logging</h2>
+<p><strong>Local log (all setups, optional).</strong> Set <code>LEVER_AUDIT_LOG</code> to a file path in a folder that already exists:</p>
+<div class="code"><pre><code class="language-bash">mkdir -p ~/Library/Logs/LeverAssistant</code></pre></div>
+<p>Each tool call appends one line:</p>
+<div class="code"><pre><code class="language-json">{"ts":"2026-12-01T09:00:00.000Z","tool":"lever_get_opportunity","ok":true,"ms":182,"args":["opportunity_id"],"ids":{"opportunity_id":"…"}}</code></pre></div>
+<p>Only argument names and Lever record ids are recorded, never names, emails, search text or dates. The file is
+created readable by its owner only. Lever ids are pseudonymous (anyone with Lever access can look them up),
+so apply your log retention and protection policies. Recommended for the restricted setup.</p>
+<p><strong>Lever&#39;s own audit log.</strong> Lever records account events such as data exports, logins and key changes.
+Restricted users can query it through the assistant once the restricted key has the audit events permission.
+Because everyone in a setup shares one key, Lever&#39;s log cannot tell which person asked; the local log fills
+that gap per Mac.</p>
+<h2 id="13-operations">13. Operations</h2>
+<h3 id="update-the-assistant">Update the assistant</h3>
+<div class="code"><pre><code class="language-bash">cd "/Library/Application Support/LeverAssistant/server"
+sudo git pull
+sudo npm ci
+sudo npm run build</code></pre></div>
+<p>Users then quit and reopen the Claude app. Check the release notes in the commit history first, and run
+<code>npm run check</code> if you are building from source.</p>
+<h3 id="rotate-a-key">Rotate a key</h3>
+<ol>
+<li>Lever Super Admin creates the replacement key with the same permissions (section 5).</li>
+<li>On each Mac with that setup, run <code>npm run save-key</code> (or <code>save-key:restricted</code>) and paste the new key.</li>
+<li>When every Mac reports <code>200 OK</code>, revoke the old key in Lever.</li>
+</ol>
+<p>Rotate on a fixed schedule, when someone with access to a key leaves, and immediately after any suspected leak.</p>
+<h3 id="offboard-a-user-or-move-them-to-the-standard-setup">Offboard a user or move them to the standard setup</h3>
+<div class="code"><pre><code class="language-bash">security delete-generic-password -s lever-api-key-restricted   # remove the restricted key
+security delete-generic-password -s lever-api-key              # remove the standard key, if leaving entirely</code></pre></div>
+<p>Then remove or change the <code>lever-readonly</code> entry in their Claude app configuration (section 8). Removing a
+restricted user is also a reason to rotate the restricted key.</p>
+<h3 id="emergency-stop">Emergency stop</h3>
+<p>Revoke the affected key in Lever. Every Mac using it stops working at once and shows <code>401 Invalid API key</code>.
+Then rotate (above).</p>
+<h2 id="14-troubleshooting">14. Troubleshooting</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>401 Invalid API key</code></td>
+<td>Key revoked, mistyped, or cut short</td>
+<td>Re-run <code>npm run save-key</code>; it should report about 645 characters and <code>200 OK</code></td>
+</tr>
+<tr>
+<td><code>403 … does not have access to confidential data</code></td>
+<td>Restricted setup with a key lacking confidential access</td>
+<td>Create a key with confidential access (section 5)</td>
+</tr>
+<tr>
+<td><code>403 … does not have access to this endpoint</code> on audit events</td>
+<td>Key lacks the audit events permission</td>
+<td>Add it, or create a new restricted key</td>
+</tr>
+<tr>
+<td>Standard user asks for confidential records and is refused</td>
+<td>Working as designed</td>
+<td>Restricted setup only (section 4)</td>
+</tr>
+<tr>
+<td><code>No Lever API key found in the macOS Keychain</code></td>
+<td>Key not saved for this user, or saved under the other setup&#39;s item</td>
+<td>Run the matching <code>save-key</code> command in the user&#39;s session</td>
+</tr>
+<tr>
+<td>Lever tools missing in Claude Desktop</td>
+<td>Wrong <code>node</code> path, JSON error in the config file, or app not restarted</td>
+<td>Use the absolute <code>node</code> path, validate the JSON, quit and reopen the app</td>
+</tr>
+<tr>
+<td>&quot;My jobs&quot; asks for the user&#39;s email each session</td>
+<td><code>LEVER_USER_EMAIL</code> not set</td>
+<td>Set it in the server entry (section 8)</td>
+</tr>
+<tr>
+<td>Dates look off by a day</td>
+<td>Wrong time zone</td>
+<td>Set <code>LEVER_TIMEZONE</code>, for example <code>America/New_York</code></td>
+</tr>
+<tr>
+<td>Audit log stays empty</td>
+<td>Folder doesn&#39;t exist, or path not writable</td>
+<td>Create the folder; the server reports write failures once on its error output</td>
+</tr>
+<tr>
+<td>Answer says the output limit was reached</td>
+<td>Very broad question</td>
+<td>Ask a narrower question, or raise <code>LEVER_MAX_OUTPUT_CHARS</code></td>
+</tr>
+</tbody></table></div>
+<h2 id="15-known-limitations">15. Known limitations</h2>
+<ul>
+<li><strong>One key per setup.</strong> Everyone in a setup sees what that key sees; Lever&#39;s per-person permissions don&#39;t apply.</li>
+<li><strong>The key is on every Mac</strong> in that setup, readable by its user. Keep permissions minimal and rotate.</li>
+<li><strong>macOS only</strong> for Keychain storage. Other systems would need <code>LEVER_API_KEY</code>, which is less safe.</li>
+<li><strong>Installation needs Node.js.</strong> A packaged Claude Desktop extension would remove that requirement.</li>
+<li><strong>Interview searches</strong> check each candidate&#39;s interviews, so they can take tens of seconds on large accounts.</li>
+<li><strong>The &quot;who are you?&quot; form</strong> depends on the Claude app supporting MCP forms; otherwise Claude asks in chat.</li>
+</ul>
+
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">Generated from docs/admin-guide.md in the lever-mcp-server repository. Edit the Markdown, then run npm run build:docs.</div>
+</footer>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  // Copy buttons on command blocks.
+  const toast = (msg) => {
+    const t = document.getElementById("toast");
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 1800);
+  };
+  document.querySelectorAll(".code").forEach((box) => {
+    const code = box.querySelector("code");
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "copy"; btn.textContent = "Copy";
+    btn.setAttribute("aria-label", "Copy this block");
+    btn.addEventListener("click", () => {
+      const done = () => { btn.textContent = "Copied"; btn.classList.add("done"); setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1500); };
+      const fallback = () => {
+        const r = document.createRange(); r.selectNodeContents(code);
+        const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+        toast("Selected. Press Ctrl+C or ⌘C to copy.");
+      };
+      try { navigator.clipboard.writeText(code.textContent).then(done, fallback); } catch { fallback(); }
+    });
+    box.appendChild(btn);
+  });
+
+  // Highlight the section in view.
+  const links = [...document.querySelectorAll(".toc a")];
+  const byId = new Map(links.map((a) => [a.getAttribute("href").slice(1), a]));
+  const heads = [...document.querySelectorAll(".doc h2[id]")];
+  const mark = () => {
+    let current = heads[0];
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) current = h;
+    links.forEach((a) => a.classList.toggle("on", a === byId.get(current?.id)));
+  };
+  addEventListener("scroll", mark, { passive: true });
+  mark();
+})();
+</script>
+

@@ -7,6 +7,7 @@ Local, **read-only** MCP server for the [Lever ATS API](https://hire.lever.co/de
 | Document | For |
 |---|---|
 | [End-user guide](docs/lever-user-guide.html) | Recruiters and hiring managers: 500 ready-to-use questions |
+| [Administrator guide](docs/admin-guide.md) ([HTML](docs/lever-admin-guide.html)) | IT and Security: keys, installation, the two setups, verification, security model, operations |
 | [Business requirements](docs/business-requirements.md) | Purpose, scope, personas, requirements (BR-n), risks, compliance |
 | [Technical requirements](docs/technical-requirements.md) | Functional and non-functional requirements (FR-n, NFR-n), config, traceability to tests |
 | [Architecture](docs/architecture.md) | Components, request flow, design decisions (ADRs), data handling, how to add a tool |
@@ -190,8 +191,10 @@ connected MCP client sends on to its model.
 `docs/lever-user-guide.html` is a self-contained HTML5 guide for recruiters and hiring managers: 500 searchable
 example questions in 25 topics, setup steps, a tool reference, and limits/privacy guidance. Open it in any browser.
 
+The administrator guide is written in `docs/admin-guide.md` and built to HTML with the same command.
+
 Edit questions in `docs/use-cases.src.mjs` (and page layout in `docs/guide.template.html`), then rebuild:
 
 ```bash
-npm run build:docs   # regenerates docs/lever-user-guide.html and docs/site/{index.html,use-cases.json}
+npm run build:docs   # regenerates both guides: docs/lever-user-guide.html, docs/lever-admin-guide.html, docs/site/, docs/admin-site/
 ```
