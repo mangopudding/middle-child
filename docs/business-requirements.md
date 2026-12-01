@@ -8,6 +8,12 @@
 | **Status** | Draft for review |
 | **Related** | [Technical Requirements](technical-requirements.md) · [Architecture](architecture.md) · [End-user guide](lever-user-guide.html) |
 
+> **In short.** Recruiters and hiring managers lose time clicking through Lever for simple answers. The Lever
+> assistant lets them ask Claude instead, in plain English. It only reads from Lever, never changes it, and keeps
+> sensitive data (confidential jobs and EEO answers linked to names) to a small, named group. Everyone gets it as
+> a one-click Claude Desktop extension. Section 7 lists what it must do, and section 13 records the decisions
+> already made.
+
 ## 1. Purpose
 
 Recruiters and hiring managers spend a lot of time clicking through Lever to answer simple questions: who is

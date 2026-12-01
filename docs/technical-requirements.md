@@ -6,6 +6,11 @@
 | **Version** | 0.6 (server 0.6.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Architecture](architecture.md) |
 
+> **In short.** This is the detailed checklist of what the assistant must do and how each point is tested. It
+> covers the 22 tools, how dates, large results and errors behave, the security rules (read-only, key handling,
+> the two setups), reliability (rate limits, retries, time limits) and the settings. Section 8 links every
+> business requirement to the code and tests that cover it.
+
 This document turns the [business requirements](business-requirements.md) (BR-n) into testable technical
 requirements. Each requirement names the code that implements it and the tests that verify it.
 

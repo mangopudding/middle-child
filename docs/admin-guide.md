@@ -1,10 +1,28 @@
 # Lever Assistant Administrator Guide
 
-For IT and Security teams who install, configure and operate the Lever assistant for recruiters and hiring
-managers. Covers server version **0.6.0**.
+For IT and Security teams who set up and look after the Lever assistant for recruiters, hiring managers and HR.
+Covers version **0.6.0**.
 
 Related: [End-user guide](lever-user-guide.html) · [Business requirements](business-requirements.md) ·
 [Technical requirements](technical-requirements.md) · [Architecture](architecture.md)
+
+## Quick start
+
+Most teams only need these six steps. The numbered sections below explain each one in detail.
+
+1. **Agree who gets the restricted version** with Recruiting Operations and HR. Everyone else gets the
+   standard version. ([Section 4](#4-decide-who-gets-which-setup))
+2. **Ask a Lever Super Admin for two read-only API keys**: a standard key, and a restricted key with
+   confidential access and the audit permission. ([Section 5](#5-create-the-lever-api-keys))
+3. **Build the two installer files** on a Mac with this repository: `npm ci`, then `npm run build:extension`.
+   ([Section 6](#6-install-on-a-mac))
+4. **Install for each person.** Send them the right file. They double-click it and click **Install**, and you
+   enter the key with them.
+5. **Check it works.** Ask Claude *"Which Lever setup am I using?"* ([Section 9](#9-verify-each-user))
+6. **Look after it.** Rotate keys on a schedule, and uninstall the extension when someone leaves.
+   ([Section 13](#13-operations))
+
+Using Claude Code instead of Claude Desktop? Use the manual install in section 6, then sections 7 and 8.
 
 ## 1. At a glance
 
@@ -45,8 +63,9 @@ apply to that second flow.
 ## 3. Before you start
 
 - [ ] macOS (the key is stored in the macOS Keychain)
-- [ ] Node.js 20 or later. Note its absolute path with `which node`; Claude Desktop needs it
-- [ ] Claude Desktop or Claude Code installed and signed in for each user
+- [ ] Claude Desktop (or Claude Code) installed and signed in for each user
+- [ ] Node.js 20 or later, but only on the Mac where you build the installer files, and on Macs that use the
+  manual install. Users of the extension don't need it.
 - [ ] Access to the private repository `mangopudding/middle-child` on GitHub (or a release copy of it)
 - [ ] A Lever Super Admin available to create the API keys (section 5)
 - [ ] The approved list of restricted-setup users from Recruiting Operations

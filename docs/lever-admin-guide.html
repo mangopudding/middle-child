@@ -121,14 +121,30 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85
 <div class="wrap layout" id="top">
   <nav class="toc" aria-label="Sections">
     <p>Sections</p>
-    <ol><li><a href="#1-at-a-glance">1. At a glance</a></li><li><a href="#2-roles-and-responsibilities">2. Roles and responsibilities</a></li><li><a href="#3-before-you-start">3. Before you start</a></li><li><a href="#4-decide-who-gets-which-setup">4. Decide who gets which setup</a></li><li><a href="#5-create-the-lever-api-keys">5. Create the Lever API keys</a></li><li><a href="#6-install-on-a-mac">6. Install on a Mac</a></li><li><a href="#7-save-the-key-on-each-mac-manual-install">7. Save the key on each Mac (manual install)</a></li><li><a href="#8-connect-the-claude-app-manual-install">8. Connect the Claude app (manual install)</a></li><li><a href="#9-verify-each-user">9. Verify each user</a></li><li><a href="#10-configuration-reference">10. Configuration reference</a></li><li><a href="#11-security-model">11. Security model</a></li><li><a href="#12-audit-logging">12. Audit logging</a></li><li><a href="#13-operations">13. Operations</a></li><li><a href="#14-troubleshooting">14. Troubleshooting</a></li><li><a href="#15-known-limitations">15. Known limitations</a></li></ol>
+    <ol><li><a href="#quick-start">Quick start</a></li><li><a href="#1-at-a-glance">1. At a glance</a></li><li><a href="#2-roles-and-responsibilities">2. Roles and responsibilities</a></li><li><a href="#3-before-you-start">3. Before you start</a></li><li><a href="#4-decide-who-gets-which-setup">4. Decide who gets which setup</a></li><li><a href="#5-create-the-lever-api-keys">5. Create the Lever API keys</a></li><li><a href="#6-install-on-a-mac">6. Install on a Mac</a></li><li><a href="#7-save-the-key-on-each-mac-manual-install">7. Save the key on each Mac (manual install)</a></li><li><a href="#8-connect-the-claude-app-manual-install">8. Connect the Claude app (manual install)</a></li><li><a href="#9-verify-each-user">9. Verify each user</a></li><li><a href="#10-configuration-reference">10. Configuration reference</a></li><li><a href="#11-security-model">11. Security model</a></li><li><a href="#12-audit-logging">12. Audit logging</a></li><li><a href="#13-operations">13. Operations</a></li><li><a href="#14-troubleshooting">14. Troubleshooting</a></li><li><a href="#15-known-limitations">15. Known limitations</a></li></ol>
   </nav>
   <main class="doc" id="doc">
 <h1>Lever Assistant Administrator Guide</h1>
-<p>For IT and Security teams who install, configure and operate the Lever assistant for recruiters and hiring
-managers. Covers server version <strong>0.6.0</strong>.</p>
+<p>For IT and Security teams who set up and look after the Lever assistant for recruiters, hiring managers and HR.
+Covers version <strong>0.6.0</strong>.</p>
 <p>Related: <a href="lever-user-guide.html">End-user guide</a> · <a href="business-requirements.md">Business requirements</a> ·
 <a href="technical-requirements.md">Technical requirements</a> · <a href="architecture.md">Architecture</a></p>
+<h2 id="quick-start">Quick start</h2>
+<p>Most teams only need these six steps. The numbered sections below explain each one in detail.</p>
+<ol>
+<li><strong>Agree who gets the restricted version</strong> with Recruiting Operations and HR. Everyone else gets the
+standard version. (<a href="#4-decide-who-gets-which-setup">Section 4</a>)</li>
+<li><strong>Ask a Lever Super Admin for two read-only API keys</strong>: a standard key, and a restricted key with
+confidential access and the audit permission. (<a href="#5-create-the-lever-api-keys">Section 5</a>)</li>
+<li><strong>Build the two installer files</strong> on a Mac with this repository: <code>npm ci</code>, then <code>npm run build:extension</code>.
+(<a href="#6-install-on-a-mac">Section 6</a>)</li>
+<li><strong>Install for each person.</strong> Send them the right file. They double-click it and click <strong>Install</strong>, and you
+enter the key with them.</li>
+<li><strong>Check it works.</strong> Ask Claude <em>&quot;Which Lever setup am I using?&quot;</em> (<a href="#9-verify-each-user">Section 9</a>)</li>
+<li><strong>Look after it.</strong> Rotate keys on a schedule, and uninstall the extension when someone leaves.
+(<a href="#13-operations">Section 13</a>)</li>
+</ol>
+<p>Using Claude Code instead of Claude Desktop? Use the manual install in section 6, then sections 7 and 8.</p>
 <h2 id="1-at-a-glance">1. At a glance</h2>
 <p>The Lever assistant lets recruiters and hiring managers ask Claude questions about Lever in plain English.
 It is a small program (an MCP server) that runs <strong>on each user&#39;s Mac</strong>, started by the Claude app. It reads
@@ -198,8 +214,9 @@ apply to that second flow.</p>
 <h2 id="3-before-you-start">3. Before you start</h2>
 <ul>
 <li><input disabled="" type="checkbox"> macOS (the key is stored in the macOS Keychain)</li>
-<li><input disabled="" type="checkbox"> Node.js 20 or later. Note its absolute path with <code>which node</code>; Claude Desktop needs it</li>
-<li><input disabled="" type="checkbox"> Claude Desktop or Claude Code installed and signed in for each user</li>
+<li><input disabled="" type="checkbox"> Claude Desktop (or Claude Code) installed and signed in for each user</li>
+<li><input disabled="" type="checkbox"> Node.js 20 or later, but only on the Mac where you build the installer files, and on Macs that use the
+manual install. Users of the extension don&#39;t need it.</li>
 <li><input disabled="" type="checkbox"> Access to the private repository <code>mangopudding/middle-child</code> on GitHub (or a release copy of it)</li>
 <li><input disabled="" type="checkbox"> A Lever Super Admin available to create the API keys (section 5)</li>
 <li><input disabled="" type="checkbox"> The approved list of restricted-setup users from Recruiting Operations</li>

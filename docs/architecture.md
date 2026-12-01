@@ -6,6 +6,11 @@
 | **Version** | 0.6 (server 0.6.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Technical Requirements](technical-requirements.md) |
 
+> **In short.** The assistant is a small program that runs on each user's computer. Claude starts it and asks it
+> questions; it asks Lever, using read-only requests only, and hands the answers back. It stores nothing, keeps
+> the API key in secure storage, and limits sensitive data to the restricted version. Section 5 explains the
+> main design decisions in plain terms, and section 10 shows how to add a new tool.
+
 ## 1. Overview
 
 `lever-mcp-server` is a small Node.js process that an MCP client (Claude Desktop, Claude Code) starts
