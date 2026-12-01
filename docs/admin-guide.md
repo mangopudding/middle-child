@@ -47,7 +47,7 @@ apply to that second flow.
 - [ ] macOS (the key is stored in the macOS Keychain)
 - [ ] Node.js 20 or later. Note its absolute path with `which node`; Claude Desktop needs it
 - [ ] Claude Desktop or Claude Code installed and signed in for each user
-- [ ] Access to this repository (or a release copy of it)
+- [ ] Access to the private repository `mangopudding/middle-child` on GitHub (or a release copy of it)
 - [ ] A Lever Super Admin available to create the API keys (section 5)
 - [ ] The approved list of restricted-setup users from Recruiting Operations
 
@@ -106,7 +106,7 @@ Install to a location users cannot edit, so the standard setup's protections in 
 
 ```bash
 sudo mkdir -p "/Library/Application Support/LeverAssistant"
-sudo git clone <repository-url> "/Library/Application Support/LeverAssistant/server"
+sudo git clone https://github.com/mangopudding/middle-child.git "/Library/Application Support/LeverAssistant/server"
 cd "/Library/Application Support/LeverAssistant/server"
 sudo npm ci
 sudo npm run build
