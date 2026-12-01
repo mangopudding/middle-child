@@ -3,7 +3,7 @@
 For IT and Security teams who install, configure and operate the Lever assistant for recruiters and hiring
 managers. Covers server version **0.6.0**.
 
-Related: [End-user guide](https://claude.ai/artifact/FTrZyjGAzfUwaFppXb3kss) · [Business requirements](business-requirements.md) ·
+Related: [End-user guide](lever-user-guide.html) · [Business requirements](business-requirements.md) ·
 [Technical requirements](technical-requirements.md) · [Architecture](architecture.md)
 
 ## 1. At a glance

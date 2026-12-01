@@ -6,7 +6,7 @@
 | **Product** | `lever-mcp-server`: a read-only MCP server for the Lever ATS |
 | **Version** | 0.5 (matches server version 0.5.0) |
 | **Status** | Draft for review |
-| **Related** | [Technical Requirements](technical-requirements.md) · [Architecture](architecture.md) · [End-user guide](https://claude.ai/artifact/FTrZyjGAzfUwaFppXb3kss) |
+| **Related** | [Technical Requirements](technical-requirements.md) · [Architecture](architecture.md) · [End-user guide](lever-user-guide.html) |
 
 ## 1. Purpose
 
