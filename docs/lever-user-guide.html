@@ -102,6 +102,16 @@ section.block { padding-block: 36px; border-top: 1px solid var(--line); scroll-m
 .tip ul { margin: 6px 0 0; padding-left: 18px; }
 .ex { display: inline-block; font-family: var(--mono); font-size: 0.8rem; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; color: var(--ink); }
 
+/* install */
+.install { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: grid; gap: 14px; scroll-margin-top: 70px; }
+.install > p { color: var(--muted); max-width: 70ch; }
+.install ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: i; }
+.install li { counter-increment: i; position: relative; padding-left: 40px; display: grid; gap: 3px; }
+.install li::before { content: counter(i); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 0.8rem; display: grid; place-items: center; }
+.install li p { color: var(--muted); font-size: 0.93rem; max-width: 68ch; }
+.install .note { border-left: 3px solid var(--flag); background: var(--flag-soft); border-radius: 0 8px 8px 0; padding: 10px 14px; font-size: 0.92rem; color: var(--ink); }
+.install .note b { color: var(--flag); }
+
 /* library */
 .library { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; }
 .rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 74px); display: grid; gap: 18px; max-height: calc(100vh - 96px); overflow: auto; padding-right: 4px; }
@@ -206,6 +216,7 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
     </a>
     <nav class="nav" aria-label="Sections">
       <a href="#start">Start here</a>
+      <a href="#install">Install</a>
       <a href="#library">Use cases</a>
       <a href="#tools">Tools</a>
       <a href="#limits">Limits &amp; privacy</a>
@@ -251,7 +262,7 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
         <p>You don't need to know anything about the Lever API. If you can describe what you want to know, you can use this.</p>
       </header>
       <div class="steps">
-        <div class="step"><span class="k">Step 1</span><h3>Open Claude</h3><p>Use the Claude app or Claude Code where your administrator has connected the <code>lever-readonly</code> server. Ask your recruiting operations team if you don't see it.</p></div>
+        <div class="step"><span class="k">Step 1</span><h3>Install the assistant</h3><p>A one-time setup in Claude Desktop with IT. It takes about two minutes. See <a href="#install">Install the assistant</a> below.</p></div>
         <div class="step"><span class="k">Step 2</span><h3>Pick a question</h3><p>Find one in the library below, or search for a word like <span class="ex">offer</span> or <span class="ex">referral</span>. Press <b>Copy</b>.</p></div>
         <div class="step"><span class="k">Step 3</span><h3>Fill in the blanks</h3><p>Replace the <span class="ph">[highlighted]</span> parts with a real name, email, job title or date, then send it.</p></div>
         <div class="step"><span class="k">Step 4</span><h3>Follow up</h3><p>Keep the conversation going: “Now only show the ones on my team” or “Put that in a table.”</p></div>
@@ -278,6 +289,19 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
             <li>Drafted emails are drafts. Review them and send from Lever or your email yourself.</li>
           </ul>
         </div>
+      </div>
+
+      <div class="install" id="install">
+        <h3>Install the assistant</h3>
+        <p>You do this once, with someone from IT. The assistant comes as a single file that adds itself to the Claude Desktop app on your computer. There is nothing else to install.</p>
+        <ol>
+          <li><b>Get the file from IT</b><p>IT sends you a file named like <code>lever-assistant-0.6.0.mcpb</code>. If you are in recruiting operations, HR compliance or another approved role, yours is named <code>lever-assistant-restricted-…</code>. Only open a file that came from IT.</p></li>
+          <li><b>Double-click it</b><p>Claude Desktop opens and shows the Lever Assistant. You can also drag the file onto the Claude Desktop window. Click <b>Install</b>.</p></li>
+          <li><b>Enter the settings</b><p>Claude Desktop asks for a few details. IT enters the <b>Lever API key</b> for you; it is stored securely and never shown again. You can also add your <b>Lever email</b>, so “my jobs” questions work straight away, and your <b>time zone</b> if it differs from your computer's. The restricted version has two more switches, which IT will set with you.</p></li>
+          <li><b>Check it works</b><p>Start a new chat and ask <span class="ex">Which Lever setup am I using?</span> Claude should answer <b>standard</b> (or <b>restricted</b> if that is the file you were given). Then try <span class="ex">Which job postings are currently published?</span></p></li>
+        </ol>
+        <p class="note"><b>“This extension isn't signed.”</b> Claude Desktop may show this warning while installing. It means the file wasn't stamped with a publisher certificate yet. It is safe to continue when the file came from IT. If you are unsure, check with IT before clicking Install.</p>
+        <p>Later, you'll find the assistant in Claude Desktop under <b>Settings → Extensions</b>. That is where you can turn it off, update your email or time zone, or remove it. New versions come from IT the same way: double-click the new file and click Install. If you use Claude Code instead of Claude Desktop, IT sets the assistant up for you.</p>
       </div>
     </div>
   </section>
@@ -388,6 +412,7 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
         <h2>Common questions</h2>
       </header>
       <div class="faq">
+        <details><summary>I installed it, but Claude doesn't seem to use Lever.</summary><p>Open Claude Desktop <b>Settings → Extensions</b> and check that Lever Assistant is turned on, then start a new chat. If Claude says the API key was rejected, ask IT to re-enter it in the same place. If the assistant isn't listed at all, double-click the file from IT again and click Install.</p></details>
         <details><summary>Why can't it find a candidate I know is in Lever?</summary><p>Check the spelling of the email address, and whether the candidate is on a confidential job. The assistant comes in two setups. The standard setup, which most people have, never shows confidential jobs or candidates. A restricted setup for named recruiting-operations, HR and compliance users can. Ask your recruiting operations team if you need access.</p></details>
         <details><summary>Some questions have an orange label. What does it mean?</summary><p>“Restricted setup only” questions use confidential records or EEO answers linked to names, which only the restricted setup for named recruiting-operations, HR and compliance users can see. “Needs audit permission” questions read Lever's audit log, which needs that permission on the restricted key. Tick “Works with current setup” to hide them.</p></details>
         <details><summary>Are the numbers official reports?</summary><p>No. Pipeline counts and time-in-stage are calculated exactly from the records the assistant reads, and each answer says how many records it checked. Other figures are worked out by Claude. For numbers you will publish or report upward, confirm them with Lever's own reports.</p></details>
