@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lever Assistant</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="What the read-only Lever assistant does, what each role can do with it, and what administrators need to set up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: short intro with a sample exchange, then a role switcher (the heart of the page), capabilities, setups, admin steps and reference. Same palette as the guides. */
+:root {
+  --paper: #f5f6f2;
+  --surface: #ffffff;
+  --ink: #17222a;
+  --muted: #59646c;
+  --line: #dbe0da;
+  --accent: #1d6b56;
+  --accent-soft: #e2efe9;
+  --on-accent: #ffffff;
+  --flag: #9a4f16;
+  --flag-soft: #f8ebdf;
+  --mark: #fdf0c2;
+  --mark-ink: #4a3a00;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #11171b; --surface: #182126; --ink: #e5ebe6; --muted: #9aa7ad; --line: #283439;
+    --accent: #63c2a1; --accent-soft: #1b3a31; --on-accent: #0c1714;
+    --flag: #e6a466; --flag-soft: #3a2a1c; --mark: #4a3f17; --mark-ink: #fbe7a6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #11171b; --surface: #182126; --ink: #e5ebe6; --muted: #9aa7ad; --line: #283439;
+  --accent: #63c2a1; --accent-soft: #1b3a31; --on-accent: #0c1714;
+  --flag: #e6a466; --flag-soft: #3a2a1c; --mark: #4a3f17; --mark-ink: #fbe7a6;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.15; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.6rem; }
+h3 { font-size: 1.05rem; }
+p { margin: 0; }
+code { font-family: var(--mono); font-size: 0.82em; background: var(--accent-soft); border-radius: 4px; padding: 1px 5px; }
+.wrap { max-width: 1140px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.eyebrow { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 16px; padding-block: 10px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; color: var(--ink); text-decoration: none; }
+.nav { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 0.9rem; font-weight: 500; }
+.nav a:hover { color: var(--ink); background: var(--accent-soft); }
+
+.intro { padding-block: 44px 32px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 44px; align-items: center; }
+.intro h1 { font-size: clamp(2.1rem, 4.6vw, 3.2rem); letter-spacing: -0.01em; margin-top: 8px; }
+.lede { margin-top: 14px; font-size: 1.08rem; color: var(--muted); max-width: 56ch; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.pill { font-size: 0.78rem; font-weight: 600; border-radius: 999px; padding: 4px 11px; background: var(--accent-soft); color: var(--accent); }
+.stats { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 26px; }
+.stats div { display: grid; }
+.stats b { font-family: var(--display); font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+.stats span { font-size: 0.82rem; color: var(--muted); }
+
+.chat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 12px; }
+.chat .label { font-size: 0.72rem; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.bubble { border-radius: 12px; padding: 10px 13px; font-size: 0.93rem; max-width: 92%; }
+.me { background: var(--accent); color: var(--on-accent); justify-self: end; border-bottom-right-radius: 4px; }
+.bot { background: var(--paper); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.bot table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.bot td { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.bot td:last-child { text-align: right; font-weight: 600; }
+.tools-used { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+
+section.block { padding-block: 40px; border-top: 1px solid var(--line); scroll-margin-top: 64px; }
+.head { display: grid; gap: 6px; margin-bottom: 22px; max-width: 70ch; }
+.head p { color: var(--muted); }
+
+/* roles */
+.roles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.roles button { font: inherit; font-weight: 600; font-size: 0.9rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+.roles button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.panel { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: grid; gap: 12px; align-content: start; }
+.card ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.card li { color: var(--ink); }
+.setup { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 600; border-radius: 999px; padding: 3px 10px; width: fit-content; }
+.setup.std { background: var(--accent-soft); color: var(--accent); }
+.setup.res { background: var(--flag-soft); color: var(--flag); }
+.q { display: flex; gap: 10px; align-items: flex-start; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+.q span { flex: 1; min-width: 0; }
+.ph { background: var(--mark); color: var(--mark-ink); border-radius: 4px; padding: 0 3px; }
+.copy { font: inherit; font-size: 0.76rem; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 3px 9px; cursor: pointer; flex: none; }
+.copy:hover { border-color: var(--accent); color: var(--accent); }
+.copy.done { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.flows { display: flex; flex-wrap: wrap; gap: 6px; }
+.flow { font-family: var(--mono); font-size: 0.75rem; border: 1px dashed var(--line); border-radius: 6px; padding: 2px 8px; color: var(--muted); }
+.extra { border-left: 3px solid var(--flag); padding: 8px 12px; background: var(--flag-soft); border-radius: 0 8px 8px 0; font-size: 0.9rem; }
+
+/* capabilities */
+.caps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; align-content: start; }
+.cap p { color: var(--muted); font-size: 0.9rem; }
+.cap .tl { display: flex; flex-wrap: wrap; gap: 4px; }
+.cap .tl span { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 4px; padding: 1px 5px; }
+
+/* tables */
+.table { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+table.t { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 0.9rem; }
+.t th, .t td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.t th { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--paper); }
+.t tr:last-child td { border-bottom: 0; }
+.no { color: var(--flag); font-weight: 600; }
+.yes { color: var(--accent); font-weight: 600; }
+
+/* admin steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 12px; counter-reset: s; }
+.steps li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 16px 16px 52px; position: relative; display: grid; gap: 4px; align-content: start; }
+.steps li::before { content: counter(s); position: absolute; left: 16px; top: 15px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 0.82rem; display: grid; place-items: center; }
+.steps p { color: var(--muted); font-size: 0.9rem; }
+.who { font-size: 0.72rem; font-weight: 600; color: var(--accent); letter-spacing: 0.04em; text-transform: uppercase; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; text-decoration: none; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--accent); color: var(--accent); background: var(--surface); }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+
+.limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.limits .card p, .limits .card li { color: var(--muted); font-size: 0.92rem; }
+
+details.ref { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
+details.ref + details.ref { margin-top: 10px; }
+details.ref summary { cursor: pointer; font-weight: 600; }
+details.ref .table { margin-top: 12px; }
+td code { white-space: nowrap; }
+
+footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; padding-block: 24px 40px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 8px; font-size: 0.88rem; z-index: 20; }
+
+@media (max-width: 960px) { .caps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .limits { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 820px) {
+  .intro { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 28px 24px; }
+  .panel { grid-template-columns: minmax(0, 1fr); }
+  .nav { display: none; }
+}
+@media (max-width: 480px) { .caps { grid-template-columns: minmax(0, 1fr); } .q { flex-direction: column; } .copy { align-self: flex-end; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="6" fill="var(--accent)"/><path d="M7 8.5h12M7 13h8.5M7 17.5h5" stroke="var(--on-accent)" stroke-width="2.2" stroke-linecap="round"/></svg>
+      Lever Assistant
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#roles">By role</a>
+      <a href="#capabilities">Capabilities</a>
+      <a href="#setups">Setups</a>
+      <a href="#admins">Administrators</a>
+      <a href="#limits">Limits</a>
+      <a href="#reference">Reference</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap intro">
+    <div>
+      <p class="eyebrow">Read-only Lever connector for Claude · server 0.5.0</p>
+      <h1>Ask Lever questions in plain English.</h1>
+      <p class="lede">The Lever assistant lets Claude look up candidates, jobs, interviews, feedback and offers in Lever, and work out pipeline counts and time in stage, from a single question. It runs on your Mac and only ever reads from Lever.</p>
+      <div class="pills"><span class="pill">Read-only by design</span><span class="pill">Runs on your Mac</span><span class="pill">Two setups for sensitive data</span></div>
+      <div class="stats">
+        <div><b>21</b><span>Lever tools</span></div>
+        <div><b>5</b><span>ready-made workflows</span></div>
+        <div><b>500</b><span>example questions</span></div>
+        <div><b>0</b><span>changes made to Lever</span></div>
+      </div>
+    </div>
+    <aside class="chat" aria-label="Example question and answer">
+      <div class="label"><span>Example</span><span>Illustrative numbers</span></div>
+      <div class="bubble me">How many candidates are at each stage for the Senior Data Engineer job?</div>
+      <div class="bubble bot">
+        Senior Data Engineer has 23 active candidates:
+        <table>
+          <tr><td>New applicant</td><td>11</td></tr>
+          <tr><td>Recruiter screen</td><td>6</td></tr>
+          <tr><td>Phone interview</td><td>4</td></tr>
+          <tr><td>On-site</td><td>2</td></tr>
+        </table>
+      </div>
+      <div class="tools-used">used: lever_list_postings → lever_pipeline_summary</div>
+    </aside>
+  </div>
+
+  <section class="block" id="roles">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">What you can do</p>
+        <h2>Pick your role</h2>
+        <p>Everyone gets the assistant. What it can show depends on your setup: most people have the standard setup; a few named people have the restricted one.</p>
+      </div>
+      <div class="roles" role="tablist" aria-label="Roles" id="role-tabs"></div>
+      <div id="role-panel" role="tabpanel"></div>
+    </div>
+  </section>
+
+  <section class="block" id="capabilities">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Capabilities</p>
+        <h2>What the assistant can look up</h2>
+        <p>Claude picks the right tools for each question. The grey labels are the tools behind each area.</p>
+      </div>
+      <div class="caps">
+        <div class="cap"><h3>Find people</h3><p>Search candidates by email, job, stage, tag, source, owner or dates. Knows who “me” is.</p><div class="tl"><span>list_opportunities</span><span>get_opportunity</span><span>get_contact</span><span>whoami</span></div></div>
+        <div class="cap"><h3>Candidate history</h3><p>Interviews, panels, feedback, notes, offers, forms, referrals and file history. Secret notes stay hidden unless asked for.</p><div class="tl"><span>get_opportunity_records</span><span>list_interviews</span></div></div>
+        <div class="cap"><h3>Resumes and documents</h3><p>Reads resumes, attachments and offer letters (PDF, Word, HTML, text) and compares them to the job.</p><div class="tl"><span>read_document</span></div></div>
+        <div class="cap"><h3>Pipeline and speed</h3><p>Exact candidate counts per stage and job, and how long people spend in each stage.</p><div class="tl"><span>pipeline_summary</span><span>stage_durations</span></div></div>
+        <div class="cap"><h3>Jobs and headcount</h3><p>Postings with descriptions, application questions and who can see them; requisitions and headcount.</p><div class="tl"><span>list_postings</span><span>get_posting</span><span>list_requisitions</span><span>get_requisition</span></div></div>
+        <div class="cap"><h3>Team and setup</h3><p>Lever users and roles, plus stages, tags, sources, archive reasons and scorecard templates.</p><div class="tl"><span>list_users</span><span>get_user</span><span>get_reference_data</span></div></div>
+        <div class="cap"><h3>Data quality and privacy</h3><p>Deleted candidates, applications and postings, for clean-up, retention and data access requests.</p><div class="tl"><span>list_deleted_opportunities</span><span>list_deleted_applications</span><span>list_deleted_postings</span></div></div>
+        <div class="cap"><h3>Diversity and audit</h3><p>Anonymous EEO totals for everyone. EEO answers linked to names and Lever's audit log in the restricted setup only.</p><div class="tl"><span>list_eeo_responses</span><span>list_eeo_responses_pii</span><span>list_audit_events</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="setups">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Access</p>
+        <h2>Two setups</h2>
+        <p>Sensitive data is limited to a small, named group. The standard setup's limits are built into the assistant, so a wrong setting or key can't open them up.</p>
+      </div>
+      <div class="table">
+        <table class="t">
+          <thead><tr><th></th><th>Standard</th><th>Restricted</th></tr></thead>
+          <tbody>
+            <tr><td>Who</td><td>All recruiters and hiring managers</td><td>Named recruiting-ops, HR and compliance users</td></tr>
+            <tr><td>Candidates, jobs, interviews, feedback, offers</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+            <tr><td>Resumes and documents</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+            <tr><td>Anonymous EEO totals</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+            <tr><td>Confidential jobs and candidates</td><td class="no">Never</td><td class="yes">Yes</td></tr>
+            <tr><td>EEO answers linked to names</td><td class="no">Never</td><td class="yes">Yes, for an approved purpose</td></tr>
+            <tr><td>Lever audit log</td><td class="no">No</td><td class="yes">Yes, once the key has audit permission</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="admins">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">For IT and Security</p>
+        <h2>What administrators need to do</h2>
+        <p>Setup takes one Lever key per setup and a short install on each Mac. The administrator guide has every command.</p>
+      </div>
+      <ol class="steps">
+        <li><span class="who">Recruiting ops + HR</span><h3>Agree who is restricted</h3><p>Name the few people who need confidential records or EEO answers linked to names. Never hiring managers.</p></li>
+        <li><span class="who">Lever Super Admin</span><h3>Create two API keys</h3><p>Both read-only. Only the restricted key gets confidential access, EEO with names and audit events.</p></li>
+        <li><span class="who">IT</span><h3>Install on each Mac</h3><p>Copy the assistant to a folder users can't edit, then build it once with Node.js.</p></li>
+        <li><span class="who">IT</span><h3>Save the key</h3><p>In the user's session, run <code>npm run save-key</code> (or <code>save-key:restricted</code>) and paste the key into the dialog.</p></li>
+        <li><span class="who">IT</span><h3>Connect the Claude app</h3><p>Add the assistant to Claude Desktop or Claude Code with <code>LEVER_PROFILE</code> set to the person's setup.</p></li>
+        <li><span class="who">IT</span><h3>Verify</h3><p>Ask “Which Lever setup am I using?” and a test question. Standard users should be refused confidential records.</p></li>
+        <li><span class="who">IT + Security</span><h3>Operate</h3><p>Update, rotate keys on a schedule, offboard by deleting the Keychain item, and revoke a key in Lever to stop everything at once.</p></li>
+      </ol>
+      <div class="cta">
+        <a class="btn primary" href="lever-admin-guide.html">Open the administrator guide</a>
+        <a class="btn" href="lever-user-guide.html">Open the user playbook</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="limits">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Limits and privacy</p>
+        <h2>What it won't do</h2>
+      </div>
+      <div class="limits">
+        <div class="card"><h3>Never changes Lever</h3><ul><li>No moving, archiving or hiring candidates</li><li>No emails, scheduling or offers</li><li>No edits to notes, tags, jobs or requisitions</li></ul><p>It can draft messages; a person sends them.</p></div>
+        <div class="card"><h3>Keeps data where it is</h3><ul><li>Stores no candidate data on the Mac</li><li>Key kept in the macOS Keychain, never shown</li><li>Optional audit log keeps Lever ids only</li></ul></div>
+        <div class="card"><h3>Know its edges</h3><ul><li>Typing an email identifies you; it doesn't sign you in</li><li>Everyone in a setup shares one key</li><li>Numbers are for quick answers; use Lever's reports for official figures</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="reference">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Reference</p>
+        <h2>Tools, workflows and settings</h2>
+      </div>
+      <details class="ref">
+        <summary>All 22 tools</summary>
+        <div class="table"><table class="t">
+          <thead><tr><th>Tool</th><th>What it does</th><th>Setup</th></tr></thead>
+          <tbody>
+            <tr><td><code>lever_whoami</code></td><td>Who you are in Lever, for “my” questions; asks once if needed</td><td>Both</td></tr>
+            <tr><td><code>lever_list_opportunities</code></td><td>Search candidates with filters</td><td>Both</td></tr>
+            <tr><td><code>lever_get_opportunity</code></td><td>One candidate's full record</td><td>Both</td></tr>
+            <tr><td><code>lever_get_contact</code></td><td>The person behind one or more applications</td><td>Both</td></tr>
+            <tr><td><code>lever_get_opportunity_records</code></td><td>Interviews, panels, feedback, notes, offers, forms, referrals, resumes, files</td><td>Both</td></tr>
+            <tr><td><code>lever_read_document</code></td><td>Text of a resume, attachment or offer letter</td><td>Both</td></tr>
+            <tr><td><code>lever_pipeline_summary</code></td><td>Candidates per stage, overall and per job</td><td>Both</td></tr>
+            <tr><td><code>lever_stage_durations</code></td><td>Time spent in each stage</td><td>Both</td></tr>
+            <tr><td><code>lever_list_interviews</code></td><td>Interviews in a date range across candidates</td><td>Both</td></tr>
+            <tr><td><code>lever_list_postings</code></td><td>Job postings, by title, state, team, owner and more</td><td>Both</td></tr>
+            <tr><td><code>lever_get_posting</code></td><td>One posting, its application form and who can see it</td><td>Both</td></tr>
+            <tr><td><code>lever_list_requisitions</code></td><td>Requisitions and headcount</td><td>Both</td></tr>
+            <tr><td><code>lever_get_requisition</code></td><td>One requisition</td><td>Both</td></tr>
+            <tr><td><code>lever_list_users</code></td><td>Lever users by name, email or role</td><td>Both</td></tr>
+            <tr><td><code>lever_get_user</code></td><td>One Lever user</td><td>Both</td></tr>
+            <tr><td><code>lever_get_reference_data</code></td><td>Stages, tags, sources, archive reasons, templates</td><td>Both</td></tr>
+            <tr><td><code>lever_list_deleted_opportunities</code></td><td>Deleted candidates</td><td>Both</td></tr>
+            <tr><td><code>lever_list_deleted_applications</code></td><td>Deleted applications (up to 30 days at a time)</td><td>Both</td></tr>
+            <tr><td><code>lever_list_deleted_postings</code></td><td>Deleted postings (up to 30 days at a time)</td><td>Both</td></tr>
+            <tr><td><code>lever_list_eeo_responses</code></td><td>Anonymous EEO survey responses</td><td>Both</td></tr>
+            <tr><td><code>lever_list_audit_events</code></td><td>Lever's audit log; needs audit permission on the key</td><td>Restricted key</td></tr>
+            <tr><td><code>lever_list_eeo_responses_pii</code></td><td>EEO answers linked to named candidates</td><td>Restricted only</td></tr>
+          </tbody>
+        </table></div>
+      </details>
+      <details class="ref">
+        <summary>The 5 ready-made workflows</summary>
+        <div class="table"><table class="t">
+          <thead><tr><th>Workflow</th><th>What it gives you</th></tr></thead>
+          <tbody>
+            <tr><td><code>monday_briefing</code></td><td>Your jobs, pipeline changes, this week's interviews and decisions due</td></tr>
+            <tr><td><code>interview_prep</code></td><td>Resume summary, earlier feedback and suggested questions for one candidate</td></tr>
+            <tr><td><code>candidate_debrief</code></td><td>All feedback on a candidate with evidence for and against</td></tr>
+            <tr><td><code>job_health_check</code></td><td>Funnel, stage times, stalls and a red/amber/green rating for one job</td></tr>
+            <tr><td><code>pipeline_report</code></td><td>Candidates per stage for every open job, or for one job</td></tr>
+          </tbody>
+        </table></div>
+      </details>
+      <details class="ref">
+        <summary>Settings (for administrators)</summary>
+        <div class="table"><table class="t">
+          <thead><tr><th>Setting</th><th>Default</th><th>Purpose</th></tr></thead>
+          <tbody>
+            <tr><td><code>LEVER_PROFILE</code></td><td>standard</td><td><code>standard</code> or <code>restricted</code></td></tr>
+            <tr><td><code>LEVER_USER_EMAIL</code></td><td>unset</td><td>The user's Lever email; skips the “who are you?” question</td></tr>
+            <tr><td><code>LEVER_INCLUDE_CONFIDENTIAL</code></td><td>off</td><td>Restricted only: include confidential records by default</td></tr>
+            <tr><td><code>LEVER_ENABLE_EEO_PII</code></td><td>off</td><td>Restricted only: EEO answers linked to names</td></tr>
+            <tr><td><code>LEVER_AUDIT_LOG</code></td><td>unset</td><td>File for a local log of tool calls (Lever ids only)</td></tr>
+            <tr><td><code>LEVER_TIMEZONE</code></td><td>the Mac's zone</td><td>Time zone for dates like 2026-03-31</td></tr>
+            <tr><td><code>LEVER_KEYCHAIN_SERVICE</code></td><td>by setup</td><td>Keychain item holding the key</td></tr>
+            <tr><td><code>LEVER_API_BASE</code></td><td>api.lever.co</td><td>Use <code>api.eu.lever.co</code> for EU-hosted accounts</td></tr>
+            <tr><td><code>LEVER_MAX_OUTPUT_CHARS</code></td><td>100000</td><td>Size limit for one answer</td></tr>
+            <tr><td><code>LEVER_MAX_DOWNLOAD_MB</code></td><td>25</td><td>Largest document read</td></tr>
+          </tbody>
+        </table></div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Lever Assistant, server 0.5.0. Built from the lever-mcp-server repository (docs/overview.template.html). Example answers on this page use illustrative numbers.</div>
+</footer>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  const ROLES = [
+    {
+      id: "recruiter", name: "Recruiter", setup: "std",
+      intro: "Find and assess candidates faster, keep pipelines moving and report without spreadsheets.",
+      can: [
+        "Find any candidate by email, job, stage, tag, source, owner or date",
+        "See exact candidate counts per stage, and who has been stuck too long",
+        "Read resumes and attachments and compare candidates to the job",
+        "Review interviews, panels, feedback and notes",
+        "Track offers, referrals, sources and archive reasons",
+        "Draft rejection emails, updates and job posts for you to send",
+      ],
+      ask: [
+        "Who applied to [job title] in the last 7 days?",
+        "Which candidates haven't moved stage in over 14 days?",
+        "Rank the new applicants for [job title] against the requirements, with reasons.",
+      ],
+      flows: ["pipeline_report", "job_health_check", "candidate_debrief"],
+    },
+    {
+      id: "hiring-manager", name: "Hiring manager", setup: "std",
+      intro: "Know where your jobs stand and walk into every interview and debrief prepared, without waiting on a recruiter.",
+      can: [
+        "See your own jobs and candidates (the assistant asks who you are once)",
+        "Prepare for an interview in a minute: resume, earlier feedback, questions",
+        "Summarize feedback and see where interviewers disagree",
+        "Get a weekly briefing and a red/amber/green check on each job",
+      ],
+      ask: [
+        "Give me my Monday briefing.",
+        "Prepare me for my interview with [candidate email].",
+        "Where are candidates piling up in my [job title] pipeline?",
+      ],
+      flows: ["monday_briefing", "interview_prep", "candidate_debrief"],
+    },
+    {
+      id: "hr", name: "HR / People team", setup: "std",
+      intro: "Report on hiring across the company, keep candidate data tidy and support privacy requests.",
+      can: [
+        "Hiring volume, speed and sources across departments",
+        "Anonymous EEO totals for diversity reporting",
+        "Support data access requests and retention reviews",
+        "Find deleted records, missing owners and stale candidates",
+        "Review job descriptions for inclusive language",
+      ],
+      ask: [
+        "Summarize anonymous EEO survey responses from the last 30 days.",
+        "Collect everything Lever holds on [email] for a data access request.",
+        "Which published postings don't include our equal opportunity statement?",
+      ],
+      flows: ["pipeline_report"],
+      extra: "Named HR compliance users can have the restricted setup, which adds EEO answers linked to names for an approved purpose.",
+    },
+    {
+      id: "recruiting-ops", name: "Recruiting operations", setup: "res",
+      intro: "Run the recruiting function: every job including confidential ones, account setup and the audit trail.",
+      can: [
+        "Everything a recruiter can do",
+        "Confidential jobs, candidates and requisitions",
+        "Lever's audit log: exports, logins, key changes",
+        "Review stages, archive reasons, scorecards and tags",
+        "Balance recruiter workload and plan holiday cover",
+      ],
+      ask: [
+        "How many confidential postings are open, and how full are their pipelines?",
+        "Who exported data from Lever this month?",
+        "Suggest a cleaner tag structure based on the tags we use.",
+      ],
+      flows: ["pipeline_report", "job_health_check"],
+    },
+    {
+      id: "it-security", name: "IT and Security", setup: "admin",
+      intro: "Install it, hold the keys and keep it safe. You don't need to use it day to day.",
+      can: [
+        "Create and rotate the two Lever API keys with a Lever Super Admin",
+        "Install on each Mac and save the right key for each person",
+        "Connect Claude Desktop or Claude Code with the right setup",
+        "Review the local audit log and revoke a key to stop access at once",
+      ],
+      ask: [
+        "Which Lever setup am I using, and who am I in Lever?",
+        "Which job postings are currently published?",
+        "Show confidential candidates.",
+      ],
+      askNote: "Verification questions. In the standard setup the last one should be refused.",
+      flows: [],
+    },
+  ];
+  const SETUP = {
+    std: '<span class="setup std">Standard setup</span>',
+    res: '<span class="setup res">Restricted setup</span>',
+    admin: '<span class="setup std">Administers both setups</span>',
+  };
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const ph = (s) => esc(s).replace(/\[([^\]]+)\]/g, '<span class="ph">[$1]</span>');
+  const tabs = document.getElementById("role-tabs");
+  const panel = document.getElementById("role-panel");
+
+  ROLES.forEach((r) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.role = "tab"; b.id = "tab-" + r.id; b.textContent = r.name;
+    b.setAttribute("aria-controls", "role-panel");
+    b.addEventListener("click", () => { show(r.id); history.replaceState(null, "", "#" + r.id); });
+    tabs.appendChild(b);
+  });
+
+  function show(id) {
+    const r = ROLES.find((x) => x.id === id) || ROLES[0];
+    tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + r.id)));
+    panel.setAttribute("aria-labelledby", "tab-" + r.id);
+    panel.innerHTML = `
+      <div class="panel">
+        <div class="card">
+          ${SETUP[r.setup]}
+          <h3>${esc(r.intro)}</h3>
+          <ul>${r.can.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+          ${r.extra ? `<p class="extra">${esc(r.extra)}</p>` : ""}
+        </div>
+        <div class="card">
+          <h3>Try asking</h3>
+          ${r.askNote ? `<p style="color:var(--muted);font-size:.9rem">${esc(r.askNote)}</p>` : ""}
+          ${r.ask.map((q) => `<div class="q"><span>${ph(q)}</span><button class="copy" type="button" data-q="${esc(q)}">Copy</button></div>`).join("")}
+          ${r.flows.length ? `<p class="eyebrow">Ready-made workflows</p><div class="flows">${r.flows.map((f) => `<span class="flow">${f}</span>`).join("")}</div>` : ""}
+        </div>
+      </div>`;
+  }
+
+  panel.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-q]");
+    if (!btn) return;
+    const done = () => { btn.textContent = "Copied"; btn.classList.add("done"); setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1500); };
+    const fallback = () => {
+      const r = document.createRange(); r.selectNodeContents(btn.previousElementSibling);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      const t = document.getElementById("toast"); t.textContent = "Selected. Press Ctrl+C or ⌘C to copy."; t.hidden = false;
+      setTimeout(() => (t.hidden = true), 1800);
+    };
+    try { navigator.clipboard.writeText(btn.dataset.q).then(done, fallback); } catch { fallback(); }
+  });
+
+  const fromHash = () => {
+    const h = location.hash.slice(1);
+    if (ROLES.some((r) => r.id === h)) { show(h); document.getElementById("roles").scrollIntoView(); }
+  };
+  show(ROLES[0].id);
+  fromHash();
+  addEventListener("hashchange", fromHash);
+})();
+</script>
+
+</body>
+</html>

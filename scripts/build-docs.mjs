@@ -129,3 +129,26 @@ writeFileSync(
     "\n</body>\n</html>\n",
 );
 console.log("Built the administrator guide (docs/lever-admin-guide.html, docs/admin-site/index.html).");
+
+// ---------------------------------------------------------------------------------------------
+// Overview page: docs/overview.template.html → docs/overview-site/index.html (published page)
+//                                            → docs/lever-assistant-overview.html (self-contained file)
+// ---------------------------------------------------------------------------------------------
+const ADMIN_GUIDE_URL = "https://claude.ai/artifact/RqEaYjJKa81fDVDVCycu4D";
+function renderOverview({ published }) {
+  const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+  return readFileSync(new URL("overview.template.html", root), "utf8")
+    .replaceAll("__VERSION__", version)
+    .replaceAll("__USER_GUIDE__", published ? USER_GUIDE_URL : "lever-user-guide.html")
+    .replaceAll("__ADMIN_GUIDE__", published ? ADMIN_GUIDE_URL : "lever-admin-guide.html");
+}
+mkdirSync(new URL("overview-site/", root), { recursive: true });
+writeFileSync(new URL("overview-site/index.html", root), renderOverview({ published: true }));
+writeFileSync(
+  new URL("lever-assistant-overview.html", root),
+  '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
+    renderOverview({ published: false }).replace(/<\/style>/, "</style>\n</head>\n<body>") +
+    "\n</body>\n</html>\n",
+);
+console.log("Built the overview page (docs/lever-assistant-overview.html, docs/overview-site/index.html).");

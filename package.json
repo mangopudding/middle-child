@@ -15,7 +15,7 @@
     "typecheck": "tsc -p tsconfig.test.json",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "lint": "oxlint --deny-warnings",
-    "docs:check": "npm run -s build:docs && git diff --exit-code --stat -- docs/site docs/lever-user-guide.html docs/admin-site docs/lever-admin-guide.html",
+    "docs:check": "npm run -s build:docs && git diff --exit-code --stat -- docs/site docs/lever-user-guide.html docs/admin-site docs/lever-admin-guide.html docs/overview-site docs/lever-assistant-overview.html",
     "save-key:restricted": "LEVER_KEYCHAIN_SERVICE=lever-api-key-restricted bash scripts/save-key.sh"
   },
   "license": "UNLICENSED",

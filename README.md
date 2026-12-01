@@ -2,10 +2,15 @@
 
 Local, **read-only** MCP server for the [Lever ATS API](https://hire.lever.co/developer/documentation), over stdio.
 
+**New here?** Open the [overview page](docs/lever-assistant-overview.html) for what it does, what each role
+(recruiter, hiring manager, HR, recruiting operations, IT and Security) can do with it, and what administrators
+need to set up.
+
 ## Documentation
 
 | Document | For |
 |---|---|
+| [Overview](docs/lever-assistant-overview.html) | Everyone: capabilities, what each role can do, the two setups, administrator steps |
 | [End-user guide](docs/lever-user-guide.html) | Recruiters and hiring managers: 500 ready-to-use questions |
 | [Administrator guide](docs/admin-guide.md) ([HTML](docs/lever-admin-guide.html)) | IT and Security: keys, installation, the two setups, verification, security model, operations |
 | [Business requirements](docs/business-requirements.md) | Purpose, scope, personas, requirements (BR-n), risks, compliance |
@@ -196,5 +201,5 @@ The administrator guide is written in `docs/admin-guide.md` and built to HTML wi
 Edit questions in `docs/use-cases.src.mjs` (and page layout in `docs/guide.template.html`), then rebuild:
 
 ```bash
-npm run build:docs   # regenerates both guides: docs/lever-user-guide.html, docs/lever-admin-guide.html, docs/site/, docs/admin-site/
+npm run build:docs   # regenerates the overview and both guides (docs/lever-*.html and docs/*-site/)
 ```
