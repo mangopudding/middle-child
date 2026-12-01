@@ -79,3 +79,14 @@ Deprecated `/candidates/*` and per-application endpoints are deliberately not us
 The key has no confidential-data access (verified 2026-11-30: `confidentiality=all` → 403), and no audit-events access. Tool output includes candidate PII, compensation (offers),
 and EEO demographics. Everything stays local except the calls to `api.lever.co`, and whatever the
 connected MCP client sends on to its model.
+
+## End-user guide
+
+`docs/lever-user-guide.html` is a self-contained HTML5 guide for recruiters and hiring managers: 500 searchable
+example questions in 25 topics, setup steps, a tool reference, and limits/privacy guidance. Open it in any browser.
+
+Edit questions in `docs/use-cases.src.mjs` (and page layout in `docs/guide.template.html`), then rebuild:
+
+```bash
+npm run build:docs   # regenerates docs/lever-user-guide.html and docs/site/{index.html,use-cases.json}
+```

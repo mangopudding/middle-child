@@ -1,0 +1,602 @@
+<title>Lever Assistant Playbook</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="500 ready-to-use questions for recruiters and hiring managers using the read-only Lever assistant.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky search bar, short intro, then a filter rail beside a single column of use-case cards. */
+:root {
+  --paper: #f5f6f2;
+  --surface: #ffffff;
+  --ink: #17222a;
+  --muted: #59646c;
+  --line: #dbe0da;
+  --accent: #1d6b56;
+  --accent-soft: #e2efe9;
+  --on-accent: #ffffff;
+  --flag: #9a4f16;
+  --flag-soft: #f8ebdf;
+  --mark: #fdf0c2;
+  --mark-ink: #4a3a00;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #11171b; --surface: #182126; --ink: #e5ebe6; --muted: #9aa7ad; --line: #283439;
+    --accent: #63c2a1; --accent-soft: #1b3a31; --on-accent: #0c1714;
+    --flag: #e6a466; --flag-soft: #3a2a1c; --mark: #4a3f17; --mark-ink: #fbe7a6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #11171b; --surface: #182126; --ink: #e5ebe6; --muted: #9aa7ad; --line: #283439;
+  --accent: #63c2a1; --accent-soft: #1b3a31; --on-accent: #0c1714;
+  --flag: #e6a466; --flag-soft: #3a2a1c; --mark: #4a3f17; --mark-ink: #fbe7a6;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h2 { font-size: 1.6rem; font-weight: 700; }
+h3 { font-size: 1.05rem; font-weight: 700; }
+p { margin: 0; }
+code, .mono { font-family: var(--mono); font-size: 0.82em; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
+.eyebrow { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* header */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 16px; padding-block: 10px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 1.05rem; color: var(--ink); text-decoration: none; }
+.brand svg { flex: none; }
+.nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 0.9rem; font-weight: 500; }
+.nav a:hover { color: var(--ink); background: var(--accent-soft); }
+.search { margin-left: auto; flex: 1 1 260px; max-width: 380px; position: relative; }
+.search input { width: 100%; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 8px 34px; }
+.search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+
+/* intro */
+.intro { padding-block: 40px 28px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 40px; align-items: end; }
+.intro h1 { font-size: clamp(2rem, 4.4vw, 3.1rem); font-weight: 700; letter-spacing: -0.01em; }
+.intro p.lede { margin-top: 14px; font-size: 1.08rem; color: var(--muted); max-width: 58ch; }
+.flow { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 10px; }
+.flow ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.flow li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 0.92rem; }
+.flow li b { display: block; }
+.flow .n { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 0.8rem; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.stats { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 26px; }
+.stats div { display: grid; }
+.stats b { font-family: var(--display); font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+.stats span { font-size: 0.82rem; color: var(--muted); }
+
+section.block { padding-block: 36px; border-top: 1px solid var(--line); scroll-margin-top: 70px; }
+.block > .wrap > header { display: grid; gap: 6px; margin-bottom: 22px; max-width: 70ch; }
+.block > .wrap > header p { color: var(--muted); }
+
+/* start steps */
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 8px; align-content: start; }
+.step .k { font-family: var(--mono); font-size: 0.75rem; color: var(--accent); }
+.step p { color: var(--muted); font-size: 0.92rem; }
+.tips { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.tip { padding: 16px 18px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 var(--radius) var(--radius) 0; }
+.tip h3 { margin-bottom: 6px; }
+.tip p, .tip li { color: var(--muted); font-size: 0.92rem; }
+.tip ul { margin: 6px 0 0; padding-left: 18px; }
+.ex { display: inline-block; font-family: var(--mono); font-size: 0.8rem; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; color: var(--ink); }
+
+/* library */
+.library { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; }
+.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 74px); display: grid; gap: 18px; max-height: calc(100vh - 96px); overflow: auto; padding-right: 4px; }
+.rail fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.rail legend { padding: 0; margin-bottom: 6px; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 3px; gap: 3px; }
+.seg button { font: inherit; font-size: 0.8rem; font-weight: 500; border: 0; background: transparent; color: var(--muted); padding: 6px 4px; border-radius: 6px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.topics { display: grid; gap: 1px; }
+.topics button { font: inherit; font-size: 0.88rem; text-align: left; display: flex; justify-content: space-between; gap: 8px; border: 0; background: transparent; color: var(--ink); padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.topics button:hover { background: var(--accent-soft); }
+.topics button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.topics .c { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.8rem; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 0.88rem; cursor: pointer; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+.results-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.results-head .count { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.92rem; }
+.results-head .count b { color: var(--ink); }
+.linkbtn { font: inherit; font-size: 0.88rem; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; }
+.topic-intro { margin-bottom: 14px; color: var(--muted); }
+.cards { display: grid; gap: 10px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 10px; }
+.card-top { display: flex; gap: 10px; align-items: flex-start; }
+.card-top h3 { flex: 1; min-width: 0; font-size: 1rem; }
+.num { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 3px; min-width: 2.6em; }
+.save { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px; border-radius: 6px; line-height: 0; }
+.save[aria-pressed="true"] { color: var(--flag); }
+.save svg { width: 18px; height: 18px; }
+.prompt { display: flex; gap: 10px; align-items: flex-start; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.prompt q { flex: 1; min-width: 0; quotes: none; font-size: 0.95rem; }
+.ph { background: var(--mark); color: var(--mark-ink); border-radius: 4px; padding: 0 3px; font-weight: 500; }
+.copy { font: inherit; font-size: 0.8rem; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; flex: none; }
+.copy:hover { border-color: var(--accent); color: var(--accent); }
+.copy.done { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pill { font-size: 0.74rem; font-weight: 600; border-radius: 999px; padding: 2px 9px; background: var(--accent-soft); color: var(--accent); }
+.pill.topic { background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
+.tool { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 4px; padding: 1px 6px; }
+.need { font-size: 0.74rem; font-weight: 600; border-radius: 999px; padding: 2px 9px; background: var(--flag-soft); color: var(--flag); }
+.empty { padding: 32px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); }
+.more { margin-top: 14px; display: flex; justify-content: center; }
+.more button { font: inherit; font-weight: 600; border: 1px solid var(--accent); color: var(--accent); background: var(--surface); padding: 8px 18px; border-radius: 8px; cursor: pointer; }
+.rail-toggle { display: none; }
+
+/* tools table */
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 0.9rem; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; color: var(--ink); }
+td.n { font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* limits */
+.limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; }
+.limit { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 8px; align-content: start; }
+.limit p, .limit li { color: var(--muted); font-size: 0.92rem; }
+.limit ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.status { display: grid; gap: 8px; }
+.status div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 0.9rem; padding-block: 6px; border-bottom: 1px solid var(--line); }
+.status div:last-child { border-bottom: 0; }
+.st { font-size: 0.74rem; font-weight: 600; border-radius: 999px; padding: 2px 9px; }
+.st.on { background: var(--accent-soft); color: var(--accent); }
+.st.off { background: var(--flag-soft); color: var(--flag); }
+
+/* faq */
+.faq { display: grid; gap: 8px; max-width: 820px; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
+summary { cursor: pointer; font-weight: 600; }
+details p { margin-top: 8px; color: var(--muted); }
+footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 8px; font-size: 0.88rem; z-index: 20; }
+
+@media (max-width: 860px) {
+  .intro { grid-template-columns: minmax(0, 1fr); gap: 22px; padding-block: 28px 22px; }
+  .library { grid-template-columns: minmax(0, 1fr); }
+  .rail { position: static; max-height: none; overflow: visible; }
+  .rail-toggle { display: block; font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 8px 12px; cursor: pointer; text-align: left; }
+  .rail.collapsed > :not(.rail-toggle) { display: none; }
+  .nav { display: none; }
+  .search { max-width: none; flex-basis: 100%; }
+}
+@media (max-width: 480px) {
+  .prompt { flex-direction: column; }
+  .copy { align-self: flex-end; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card { transition: border-color .15s; }
+  .card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+}
+</style>
+
+<div class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Lever Assistant Playbook, back to top">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="6" fill="var(--accent)"/><path d="M7 8.5h12M7 13h8.5M7 17.5h5" stroke="var(--on-accent)" stroke-width="2.2" stroke-linecap="round"/></svg>
+      Lever Assistant Playbook
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#start">Start here</a>
+      <a href="#library">Use cases</a>
+      <a href="#tools">Tools</a>
+      <a href="#limits">Limits &amp; privacy</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <label class="search">
+      <span class="eyebrow" hidden>Search use cases</span>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="Search 500 questions, e.g. offer, referral, feedback" aria-label="Search use cases" autocomplete="off">
+    </label>
+  </div>
+</div>
+
+<main id="top">
+  <div class="wrap intro">
+    <div>
+      <p class="eyebrow">For recruiters and hiring managers</p>
+      <h1>Ask Lever anything, in plain English.</h1>
+      <p class="lede">The Lever assistant connects Claude to your Lever account so you can look up candidates, pipelines, interviews, feedback and offers by asking a question. This playbook gives you 500 questions that work today, grouped by the job you're trying to do.</p>
+      <div class="stats" aria-label="At a glance">
+        <div><b id="stat-total">500</b><span>ready-to-use questions</span></div>
+        <div><b id="stat-topics">25</b><span>topics</span></div>
+        <div><b>17</b><span>Lever tools</span></div>
+        <div><b>0</b><span>changes made to Lever</span></div>
+      </div>
+    </div>
+    <aside class="flow" aria-label="How a question is answered">
+      <p class="eyebrow">What happens when you ask</p>
+      <ol>
+        <li><span class="n">1</span><span><b>You ask a question</b>“Who is at the offer stage for my jobs?”</span></li>
+        <li><span class="n">2</span><span><b>Claude picks the Lever tools it needs</b>For example, list opportunities, then translate stage names.</span></li>
+        <li><span class="n">3</span><span><b>Lever is read, never changed</b>Every request only reads data. Nothing is moved, sent or deleted.</span></li>
+        <li><span class="n">4</span><span><b>You get an answer</b>A summary, a table or a draft you can paste into email or Slack.</span></li>
+      </ol>
+    </aside>
+  </div>
+
+  <section class="block" id="start">
+    <div class="wrap">
+      <header>
+        <p class="eyebrow">Start here</p>
+        <h2>Get your first answer in two minutes</h2>
+        <p>You don't need to know anything about the Lever API. If you can describe what you want to know, you can use this.</p>
+      </header>
+      <div class="steps">
+        <div class="step"><span class="k">Step 1</span><h3>Open Claude</h3><p>Use the Claude app or Claude Code where your administrator has connected the <code>lever-readonly</code> server. Ask your recruiting operations team if you don't see it.</p></div>
+        <div class="step"><span class="k">Step 2</span><h3>Pick a question</h3><p>Find one in the library below, or search for a word like <span class="ex">offer</span> or <span class="ex">referral</span>. Press <b>Copy</b>.</p></div>
+        <div class="step"><span class="k">Step 3</span><h3>Fill in the blanks</h3><p>Replace the <span class="ph">[highlighted]</span> parts with a real name, email, job title or date, then send it.</p></div>
+        <div class="step"><span class="k">Step 4</span><h3>Follow up</h3><p>Keep the conversation going: “Now only show the ones on my team” or “Put that in a table.”</p></div>
+      </div>
+      <div class="tips">
+        <div class="tip">
+          <h3>Ask better questions</h3>
+          <ul>
+            <li>Name the job exactly as it appears in Lever, such as <span class="ex">Senior Data Engineer</span>.</li>
+            <li>Use an email address to find a person. It's the most reliable way to identify someone.</li>
+            <li>Give a time window: “this week”, “last quarter”, “since 1 March”.</li>
+            <li>Say what you want back: a table, five bullets, an email draft.</li>
+          </ul>
+        </div>
+        <div class="tip">
+          <h3>Check before you act</h3>
+          <ul>
+            <li>Claude reads Lever as it is right now. If a teammate updates a record, ask again.</li>
+            <li>Summaries and rankings are Claude's reading of the data. Open the candidate in Lever before you make a decision.</li>
+            <li>Drafted emails are drafts. Review them and send from Lever or your email yourself.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="library">
+    <div class="wrap">
+      <header>
+        <p class="eyebrow">Use case library</p>
+        <h2>500 questions that work with your Lever data</h2>
+        <p>Filter by role or topic, search by keyword, and save the ones you use often. Saved questions stay in this browser.</p>
+      </header>
+      <div class="library">
+        <aside class="rail collapsed" id="rail" aria-label="Filters">
+          <button class="rail-toggle" id="rail-toggle" type="button" aria-expanded="false" aria-controls="rail">Filters</button>
+          <fieldset>
+            <legend class="eyebrow">I am a</legend>
+            <div class="seg" role="group" aria-label="Role">
+              <button type="button" data-persona="all" aria-pressed="true">Anyone</button>
+              <button type="button" data-persona="R" aria-pressed="false">Recruiter</button>
+              <button type="button" data-persona="H" aria-pressed="false">Hiring mgr</button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend class="eyebrow">Show</legend>
+            <label class="check"><input type="checkbox" id="saved-only"> Saved only (<span id="saved-count">0</span>)</label>
+            <label class="check"><input type="checkbox" id="ready-only"> Works with current setup</label>
+          </fieldset>
+          <fieldset>
+            <legend class="eyebrow">Topics</legend>
+            <div class="topics" id="topics"></div>
+          </fieldset>
+        </aside>
+        <div>
+          <div class="results-head">
+            <p class="count" id="count" aria-live="polite">Loading use cases…</p>
+            <button class="linkbtn" id="reset" type="button" hidden>Clear filters</button>
+          </div>
+          <p class="topic-intro" id="topic-intro" hidden></p>
+          <div class="cards" id="cards"><div class="empty">Loading 500 use cases…</div></div>
+          <div class="more" id="more" hidden><button type="button" id="more-btn">Show more</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="tools">
+    <div class="wrap">
+      <header>
+        <p class="eyebrow">Reference</p>
+        <h2>The Lever tools behind the answers</h2>
+        <p>You never call these yourself. Claude chooses them. Knowing what exists helps you ask for things the assistant can actually reach.</p>
+      </header>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tool</th><th>What it reads</th><th>Used in</th></tr></thead>
+          <tbody id="tool-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="limits">
+    <div class="wrap">
+      <header>
+        <p class="eyebrow">Limits &amp; privacy</p>
+        <h2>What the assistant can and can't do</h2>
+        <p>The assistant is read-only by design. It can tell you about Lever, and draft things for you, but every change still happens in Lever, by a person.</p>
+      </header>
+      <div class="limits">
+        <div class="limit">
+          <h3>It cannot</h3>
+          <ul>
+            <li>Move candidates between stages, archive or hire them</li>
+            <li>Send emails, schedule interviews or make offers</li>
+            <li>Edit notes, tags, postings or requisitions</li>
+            <li>See anything your organization's API key isn't allowed to see</li>
+          </ul>
+        </div>
+        <div class="limit">
+          <h3>Current setup</h3>
+          <div class="status">
+            <div><span>Candidates, postings, interviews, feedback, offers</span><span class="st on">Available</span></div>
+            <div><span>Resumes and attachments (text extracted)</span><span class="st on">Available</span></div>
+            <div><span>Anonymous EEO survey totals</span><span class="st on">Available</span></div>
+            <div><span>Confidential jobs and candidates</span><span class="st off">Not on this key</span></div>
+            <div><span>Audit log</span><span class="st off">Not enabled</span></div>
+            <div><span>EEO answers linked to names</span><span class="st off">Off by default</span></div>
+          </div>
+        </div>
+        <div class="limit">
+          <h3>Handle candidate data with care</h3>
+          <ul>
+            <li>Answers can include names, contact details, resumes and pay. Share only what the other person needs.</li>
+            <li>Don't paste candidate details into tools your company hasn't approved.</li>
+            <li>Use EEO data in aggregate only. Never use it to make a decision about a person.</li>
+            <li>Notes marked secret in Lever may appear if your key can read them. Treat them as confidential.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="faq">
+    <div class="wrap">
+      <header>
+        <p class="eyebrow">FAQ</p>
+        <h2>Common questions</h2>
+      </header>
+      <div class="faq">
+        <details><summary>Why can't it find a candidate I know is in Lever?</summary><p>Check the spelling of the email address, and whether the candidate is on a confidential job. Confidential records are hidden unless the API key was created with confidential access, and the current key wasn't.</p></details>
+        <details><summary>Some questions have an orange label. What does it mean?</summary><p>They need something the current setup doesn't have: a key with confidential access, Lever's audit add-on, or the switch that allows EEO answers linked to names. Tick “Works with current setup” to hide them. Ask your Lever administrator if you need them.</p></details>
+        <details><summary>Are the numbers official reports?</summary><p>No. Claude counts and calculates from the records it reads, which is good for quick answers and trends. For figures you will publish or report upward, confirm them with Lever's own reports.</p></details>
+        <details><summary>Can it read every resume?</summary><p>It reads PDF, Word (.docx), HTML and plain-text files. Scanned images contain no text to read, so the assistant will say so.</p></details>
+        <details><summary>Does anything I ask change Lever?</summary><p>No. The connection only reads. Even if you ask it to move a candidate or send an email, it can't. It will tell you so and can draft the message for you instead.</p></details>
+        <details><summary>Why is a long list cut short?</summary><p>Very large answers are trimmed so the conversation stays fast. Narrow the question with a job, stage, date range or owner, or ask for a count first.</p></details>
+        <details><summary>What do the grey labels like <code>lever_list_opportunities</code> mean?</summary><p>They are the Lever tools Claude will most likely use for that question. They are there for the curious and for whoever supports the assistant. You don't need them to ask a question.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">Lever Assistant Playbook, for the read-only Lever MCP server. Use cases are examples: replace the highlighted placeholders with your own details.</div>
+</footer>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const CATS = [{"id":"start","name":"Getting started","blurb":"First questions to ask, and how to find your way around your Lever data."},{"id":"postings","name":"Job postings","blurb":"Review, compare and improve the jobs you advertise."},{"id":"pipeline","name":"Pipeline health","blurb":"See where candidates are, where they stall, and which jobs need help."},{"id":"search","name":"Finding candidates","blurb":"Search by email, tag, source, stage, date and more."},{"id":"profile","name":"Candidate profiles","blurb":"Everything about one person: history, links, consent, notes and files."},{"id":"resumes","name":"Resume screening","blurb":"Read resumes and attachments, and compare them against the job."},{"id":"interviews","name":"Interviews","blurb":"See scheduled and completed interviews, and prepare for them."},{"id":"panels","name":"Panels & interviewers","blurb":"Who interviews, how often, and how panels are put together."},{"id":"feedback","name":"Feedback & scorecards","blurb":"Read, summarize and check the quality of interviewer feedback."},{"id":"decisions","name":"Hiring decisions","blurb":"Prepare debriefs, weigh the evidence and write up decisions."},{"id":"offers","name":"Offers","blurb":"Track offer status, read offer documents and prepare offer conversations."},{"id":"sourcing","name":"Sourcing & channels","blurb":"Find out which channels bring candidates who get hired."},{"id":"referrals","name":"Referrals","blurb":"Track referrals, referrers and referral outcomes."},{"id":"tags","name":"Tags & talent pools","blurb":"Use tags to build, review and tidy talent pools."},{"id":"archive","name":"Archived candidates","blurb":"Understand why candidates leave the process and at which stage."},{"id":"rediscovery","name":"Talent rediscovery","blurb":"Reconnect with strong past candidates before you start sourcing."},{"id":"metrics","name":"Speed & funnel metrics","blurb":"Measure time to hire, conversion and drop-off."},{"id":"briefings","name":"Briefings & updates","blurb":"Ready-made status updates for hiring managers and recruiters."},{"id":"reqs","name":"Requisitions & headcount","blurb":"Track approved headcount and how it maps to jobs and candidates."},{"id":"team","name":"Recruiting team","blurb":"Users, roles, ownership and workload across the hiring team."},{"id":"experience","name":"Candidate experience","blurb":"Application forms, wait times and process length from the candidate's side."},{"id":"dei","name":"Diversity reporting","blurb":"Aggregate EEO reporting and process-fairness checks. Individual EEO data needs an admin switch."},{"id":"hygiene","name":"Data quality & privacy","blurb":"Keep records clean and handle privacy requests."},{"id":"audit","name":"Audit & security","blurb":"Account activity and access reviews. Most of these need Lever's audit add-on."},{"id":"config","name":"Account setup","blurb":"Stages, archive reasons, scorecards and forms: how your Lever account is configured."}];
+const TOOL_INFO = {
+  lever_list_opportunities: "Search candidates by email, job, stage, tag, source, origin, owner, archive status and date ranges.",
+  lever_get_opportunity: "One candidate's full record: stage history, links, tags, owner, source and consent.",
+  lever_get_contact: "The person behind one or more applications: name, emails, phones and location.",
+  lever_get_opportunity_records: "Interviews, panels, feedback, notes, offers, forms, referrals, resumes and files on a candidate.",
+  lever_read_document: "Downloads a resume, attachment or offer letter and reads its text.",
+  lever_list_deleted_opportunities: "Candidates deleted from Lever, by date.",
+  lever_list_deleted_applications: "Applications deleted in a date window of up to 30 days.",
+  lever_list_postings: "Job postings by state, team, department, location, commitment and tag.",
+  lever_get_posting: "One posting with its description, application questions and who can see it.",
+  lever_list_deleted_postings: "Postings deleted in a date window of up to 30 days.",
+  lever_list_requisitions: "Requisitions and headcount by code, status and date.",
+  lever_get_requisition: "One requisition's details, including headcount and compensation band.",
+  lever_list_users: "Lever users by email and access role, including deactivated users.",
+  lever_get_user: "One user's name, job title, role and manager.",
+  lever_get_reference_data: "Account setup: stages, tags, sources, archive reasons, scorecards and form templates.",
+  lever_list_audit_events: "The account audit log. Needs Lever's audit add-on.",
+  lever_list_eeo_responses: "Anonymous EEO survey responses for aggregate reporting.",
+  lever_list_eeo_responses_pii: "EEO responses linked to candidates. Off unless an administrator turns it on.",
+};
+const NEEDS = {
+  conf: "Needs confidential access",
+  audit: "Needs audit add-on",
+  pii: "Needs EEO-with-names switch",
+};
+const PERSONA = { R: "Recruiter", H: "Hiring manager", B: "Recruiter & hiring manager" };
+const PAGE = 60;
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+const state = { q: "", persona: "all", topic: "all", savedOnly: false, readyOnly: false, shown: PAGE,
+  saved: new Set(store.get("lever-playbook-saved", [])) };
+let DATA = [];
+const $ = (s) => document.querySelector(s);
+const catById = Object.fromEntries(CATS.map((c) => [c.id, c]));
+
+async function loadData() {
+  const inline = document.getElementById("uc-data");
+  if (inline && inline.textContent.trim()) return JSON.parse(inline.textContent);
+  const res = await fetch("use-cases.json");
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+
+function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function promptHtml(p) { return esc(p).replace(/\[([^\]]+)\]/g, '<span class="ph">[$1]</span>'); }
+
+function matches(u) {
+  if (state.persona !== "all" && !(u.persona === state.persona || u.persona === "B")) return false;
+  if (state.topic !== "all" && u.cat !== state.topic) return false;
+  if (state.savedOnly && !state.saved.has(u.id)) return false;
+  if (state.readyOnly && u.needs.length) return false;
+  if (state.q) {
+    const hay = (u.title + " " + u.prompt + " " + catById[u.cat].name + " " + u.tools.join(" ")).toLowerCase();
+    if (!state.q.split(/\s+/).every((w) => hay.includes(w))) return false;
+  }
+  return true;
+}
+
+function renderTopics() {
+  const base = DATA.filter((u) => { const t = state.topic; state.topic = "all"; const ok = matches(u); state.topic = t; return ok; });
+  const counts = {};
+  base.forEach((u) => (counts[u.cat] = (counts[u.cat] || 0) + 1));
+  const box = $("#topics");
+  box.innerHTML = "";
+  const mk = (id, name, n) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.topic = id;
+    b.setAttribute("aria-pressed", String(state.topic === id));
+    b.innerHTML = `<span>${esc(name)}</span><span class="c">${n}</span>`;
+    box.appendChild(b);
+  };
+  mk("all", "All topics", base.length);
+  CATS.forEach((c) => mk(c.id, c.name, counts[c.id] || 0));
+}
+
+function card(u) {
+  const el = document.createElement("article");
+  el.className = "card";
+  const saved = state.saved.has(u.id);
+  el.innerHTML = `
+    <div class="card-top">
+      <span class="num">#${u.id}</span>
+      <h3>${esc(u.title)}</h3>
+      <button class="save" type="button" data-save="${u.id}" aria-pressed="${saved}" aria-label="${saved ? "Remove from saved" : "Save"}: ${esc(u.title)}">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h10v14l-5-3.5L5 17z" fill="${saved ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="prompt"><q>${promptHtml(u.prompt)}</q><button class="copy" type="button" data-copy="${u.id}">Copy</button></div>
+    <div class="meta">
+      <span class="pill">${PERSONA[u.persona]}</span>
+      <span class="pill topic">${esc(catById[u.cat].name)}</span>
+      ${u.needs.map((n) => `<span class="need">${NEEDS[n]}</span>`).join("")}
+      ${u.tools.map((t) => `<span class="tool" title="${esc(TOOL_INFO[t] || "")}">${t}</span>`).join("")}
+    </div>`;
+  return el;
+}
+
+function render() {
+  const list = DATA.filter(matches);
+  const cards = $("#cards");
+  cards.innerHTML = "";
+  if (!list.length) {
+    cards.innerHTML = `<div class="empty">No questions match these filters. Try a broader word, or clear the filters.</div>`;
+  } else {
+    const frag = document.createDocumentFragment();
+    list.slice(0, state.shown).forEach((u) => frag.appendChild(card(u)));
+    cards.appendChild(frag);
+  }
+  const shown = Math.min(state.shown, list.length);
+  $("#count").innerHTML = `Showing <b>${shown}</b> of <b>${list.length}</b> questions`;
+  $("#more").hidden = list.length <= state.shown;
+  $("#more-btn").textContent = `Show ${Math.min(PAGE, list.length - state.shown)} more`;
+  const filtered = state.q || state.persona !== "all" || state.topic !== "all" || state.savedOnly || state.readyOnly;
+  $("#reset").hidden = !filtered;
+  const ti = $("#topic-intro");
+  if (state.topic !== "all") { ti.textContent = catById[state.topic].blurb; ti.hidden = false; } else ti.hidden = true;
+  $("#saved-count").textContent = state.saved.size;
+  renderTopics();
+}
+
+function update(patch) { Object.assign(state, patch, { shown: PAGE }); render(); }
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 1800);
+}
+
+function bind() {
+  let timer;
+  $("#q").addEventListener("input", (e) => { clearTimeout(timer); timer = setTimeout(() => update({ q: e.target.value.trim().toLowerCase() }), 120); });
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    update({ persona: b.dataset.persona });
+  }));
+  $("#topics").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-topic]"); if (!b) return;
+    update({ topic: b.dataset.topic });
+    if (window.matchMedia("(max-width: 860px)").matches) $("#cards").scrollIntoView({ block: "start" });
+  });
+  $("#saved-only").addEventListener("change", (e) => update({ savedOnly: e.target.checked }));
+  $("#ready-only").addEventListener("change", (e) => update({ readyOnly: e.target.checked }));
+  $("#reset").addEventListener("click", () => {
+    $("#q").value = ""; $("#saved-only").checked = false; $("#ready-only").checked = false;
+    document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.persona === "all")));
+    update({ q: "", persona: "all", topic: "all", savedOnly: false, readyOnly: false });
+  });
+  $("#more-btn").addEventListener("click", () => { state.shown += PAGE; render(); });
+  $("#rail-toggle").addEventListener("click", () => {
+    const rail = $("#rail"); const open = rail.classList.toggle("collapsed") === false;
+    $("#rail-toggle").setAttribute("aria-expanded", String(open));
+  });
+  $("#cards").addEventListener("click", (e) => {
+    const c = e.target.closest("[data-copy]");
+    if (c) {
+      const u = DATA.find((x) => x.id === +c.dataset.copy);
+      const done = () => { c.textContent = "Copied"; c.classList.add("done"); setTimeout(() => { c.textContent = "Copy"; c.classList.remove("done"); }, 1500); };
+      const fallback = () => {
+        const q = c.parentElement.querySelector("q");
+        const r = document.createRange(); r.selectNodeContents(q);
+        const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+        toast("Text selected. Press Ctrl+C or ⌘C to copy.");
+      };
+      try { navigator.clipboard.writeText(u.prompt).then(done, fallback); } catch { fallback(); }
+      return;
+    }
+    const s = e.target.closest("[data-save]");
+    if (s) {
+      const id = +s.dataset.save;
+      if (state.saved.has(id)) { state.saved.delete(id); toast("Removed from saved"); } else { state.saved.add(id); toast("Saved"); }
+      store.set("lever-playbook-saved", [...state.saved]);
+      if (state.savedOnly) render();
+      else {
+        const on = state.saved.has(id);
+        s.setAttribute("aria-pressed", String(on));
+        s.querySelector("path").setAttribute("fill", on ? "currentColor" : "none");
+        $("#saved-count").textContent = state.saved.size;
+      }
+    }
+  });
+}
+
+function renderTools() {
+  const uses = {};
+  DATA.forEach((u) => u.tools.forEach((t) => (uses[t] = (uses[t] || 0) + 1)));
+  $("#tool-rows").innerHTML = Object.entries(TOOL_INFO).map(([t, d]) =>
+    `<tr><td><code>${t}</code></td><td>${esc(d)}</td><td class="n">${uses[t] || 0} questions</td></tr>`).join("");
+}
+
+bind();
+loadData().then((d) => {
+  DATA = d;
+  $("#stat-total").textContent = DATA.length;
+  $("#stat-topics").textContent = CATS.length;
+  renderTools();
+  render();
+}).catch((err) => {
+  $("#cards").innerHTML = `<div class="empty">The use case list didn't load (${esc(String(err.message || err))}). Reload the page to try again.</div>`;
+  $("#count").textContent = "";
+});
+</script>
+
