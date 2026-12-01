@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | Technical design / architecture |
-| **Version** | 0.3 (server 0.3.0) |
+| **Version** | 0.4 (server 0.4.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Technical Requirements](technical-requirements.md) |
 
 ## 1. Overview
@@ -179,6 +179,10 @@ records depend on the key's own confidential-access flag.
 
 **Why.** A tool that isn't registered cannot be called by mistake or by a prompt-injection attempt hidden in
 candidate-supplied text, such as a resume.
+
+Confidential records follow the same pattern twice over: the key must be created with confidential access,
+and `LEVER_INCLUDE_CONFIDENTIAL` must be on for tools to ask for them by default. The default matters for the
+summary tools in particular: without it, pipeline counts would silently leave out confidential jobs.
 
 ### ADR-6: Errors are results, not exceptions
 

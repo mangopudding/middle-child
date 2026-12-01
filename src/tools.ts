@@ -40,6 +40,8 @@ export interface ToolOptions {
   maxOutputChars?: number;
   /** Register `lever_list_eeo_responses_pii` (identifiable EEO data). Default `false`. */
   eeoPiiEnabled?: boolean;
+  /** Default `confidentiality` to `all` where supported (needs a confidential-access key). Default `false`. */
+  includeConfidential?: boolean;
   /** IANA time zone for dates without an offset. Default: the machine's zone. */
   timeZone?: string;
   /** Email of the person using this installation. When unset, `lever_whoami` asks the user. */
@@ -146,6 +148,10 @@ const REFERENCE_SINGLE_OK: ReadonlySet<string> = new Set([
   "feedback_templates",
   "form_templates",
 ]);
+/** Values of Lever's `confidentiality` filter. */
+const CONFIDENTIALITY = ["confidential", "non-confidential", "all"] as const;
+type Confidentiality = (typeof CONFIDENTIALITY)[number];
+
 /** Reference kinds that return one object instead of a paged list. */
 const REFERENCE_UNPAGED: ReadonlySet<string> = new Set(["disposition_stages"]);
 
@@ -197,6 +203,18 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
   const tz = options.timeZone ?? systemTimeZone();
   const now = options.now ?? Date.now;
   let identity: SessionIdentity | undefined;
+  /** Lever's `confidentiality` value to send when the caller didn't choose one. */
+  const defaultConfidentiality: Confidentiality | undefined = options.includeConfidential ? "all" : undefined;
+  const conf = (explicit: Confidentiality | undefined) => explicit ?? defaultConfidentiality;
+  /** Schema for a `confidentiality` argument, describing the effective default. */
+  const confidentialitySchema = z
+    .enum(CONFIDENTIALITY)
+    .optional()
+    .describe(
+      options.includeConfidential
+        ? "Default 'all' (confidential records included). Set 'non-confidential' to leave them out."
+        : "Default non-confidential. 'all' includes confidential records if the API key has confidential access.",
+    );
   const start = (v: string | number | undefined) => toMs(v, "start", tz);
   const end = (v: string | number | undefined) => toMs(v, "end", tz);
 
@@ -372,7 +390,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
     "List / search opportunities",
     "List candidate opportunities (Lever's core candidate-in-a-pipeline record) with filters. " +
       "Use `email` to find a person, `posting_id` for a job's pipeline, `stage_id` for a stage, `owner_id` for one " +
-      "recruiter's candidates. Set confidentiality='all' to include confidential records. For counts per stage use " +
+      "recruiter's candidates. `confidentiality` controls confidential records. For counts per stage use " +
       "lever_pipeline_summary instead. Returns {data, next, hasNext}.",
     {
       email: z.string().optional().describe("Candidate email address"),
@@ -390,7 +408,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
         .describe("Only opportunities owned by this user id. Applied to the fetched pages (raise max_pages to cover more)."),
       archived: z.boolean().optional().describe("true = only archived, false = only active, omit = both"),
       snoozed: z.boolean().optional(),
-      confidentiality: z.enum(["confidential", "non-confidential", "all"]).optional().describe("Default non-confidential"),
+      confidentiality: confidentialitySchema,
       created_at_start: when("Created on/after"),
       created_at_end: when("Created on/before"),
       updated_at_start: when("Any change on/after (tracks all changes, not the updatedAt field)"),
@@ -421,7 +439,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
           archive_reason_id: a.archive_reason_id,
           archived: a.archived,
           snoozed: a.snoozed,
-          confidentiality: a.confidentiality,
+          confidentiality: conf(a.confidentiality),
           created_at_start: start(a.created_at_start),
           created_at_end: end(a.created_at_end),
           updated_at_start: start(a.updated_at_start),
@@ -575,13 +593,17 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
     {
       posting_id: multi("Only these postings"),
       archived: z.boolean().optional().describe("Default false (active only). true = archived only."),
+      confidentiality: confidentialitySchema,
       max_opportunities: maxOpps(1000, 5000),
     },
     async (a) => {
       const max = a.max_opportunities ?? 1000;
       const [stages, scan] = await Promise.all([
         stageNames(),
-        scanOpportunities({ posting_id: a.posting_id, archived: a.archived ?? false, expand: ["applications"] }, max),
+        scanOpportunities(
+          { posting_id: a.posting_id, archived: a.archived ?? false, confidentiality: conf(a.confidentiality), expand: ["applications"] },
+          max,
+        ),
       ]);
       const postingIds = [...new Set(scan.opps.flatMap((o) => (o.applications ?? []).map((x) => (typeof x === "object" ? x?.posting : undefined))))]
         .filter((p): p is string => typeof p === "string")
@@ -612,6 +634,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
       archived: z.boolean().optional().describe("Omit = both active and archived (more history); false = active only"),
       created_at_start: when("Only candidates created on/after"),
       created_at_end: when("Only candidates created on/before"),
+      confidentiality: confidentialitySchema,
       max_opportunities: maxOpps(1000, 5000),
     },
     async (a) => {
@@ -619,7 +642,13 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
       const [stages, scan] = await Promise.all([
         stageNames(),
         scanOpportunities(
-          { posting_id: a.posting_id, archived: a.archived, created_at_start: start(a.created_at_start), created_at_end: end(a.created_at_end) },
+          {
+            posting_id: a.posting_id,
+            archived: a.archived,
+            confidentiality: conf(a.confidentiality),
+            created_at_start: start(a.created_at_start),
+            created_at_end: end(a.created_at_end),
+          },
           max,
         ),
       ]);
@@ -641,6 +670,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
       posting_id: multi("Only candidates on these postings"),
       include_archived: z.boolean().optional().describe("Also check archived candidates (default false)"),
       include_canceled: z.boolean().optional().describe("Include cancelled interviews (default false)"),
+      confidentiality: confidentialitySchema,
       max_opportunities: maxOpps(150, 1000),
     },
     async (a) => {
@@ -651,7 +681,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
       if (a.mine && !myEmail) throw new Error("mine=true needs to know who the user is: call lever_whoami first");
       const email = a.mine ? myEmail : a.interviewer_email;
       const scan = await scanOpportunities(
-        { posting_id: a.posting_id, archived: a.include_archived ? undefined : false },
+        { posting_id: a.posting_id, archived: a.include_archived ? undefined : false, confidentiality: conf(a.confidentiality) },
         a.max_opportunities ?? 150,
       );
       const found: Record<string, unknown>[] = [];
@@ -697,7 +727,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
       commitment: multi("Commitment, e.g. Full-time (case-sensitive)"),
       group: z.string().optional().describe("Group results by: location, commitment, team, department"),
       tag: multi("Tag (case-sensitive)"),
-      confidentiality: z.enum(["confidential", "non-confidential", "all"]).optional(),
+      confidentiality: confidentialitySchema,
       updated_at_start: when("Updated on/after"),
       updated_at_end: when("Updated on/before"),
       include: z.array(z.enum(["content", "followers"])).optional().describe("Add the job description (content) or followers"),
@@ -717,7 +747,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
           commitment: a.commitment,
           group: a.group,
           tag: a.tag,
-          confidentiality: a.confidentiality,
+          confidentiality: conf(a.confidentiality),
           updated_at_start: start(a.updated_at_start),
           updated_at_end: end(a.updated_at_end),
           include: a.include,
@@ -789,7 +819,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
     {
       requisition_code: z.string().optional(),
       status: z.enum(["open", "onHold", "closed", "draft"]).optional(),
-      confidentiality: z.enum(["confidential", "non-confidential", "all"]).optional(),
+      confidentiality: confidentialitySchema,
       created_at_start: when("Created on/after"),
       created_at_end: when("Created on/before"),
       ...paging,
@@ -801,7 +831,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
         {
           requisition_code: a.requisition_code,
           status: a.status,
-          confidentiality: a.confidentiality,
+          confidentiality: conf(a.confidentiality),
           created_at_start: start(a.created_at_start),
           created_at_end: end(a.created_at_end),
           limit: a.limit,

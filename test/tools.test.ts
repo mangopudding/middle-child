@@ -764,3 +764,41 @@ describe("server version", () => {
     expect(ctx.client.getServerVersion()?.version).toBe(pkg.version);
   });
 });
+
+describe("confidential records by default (LEVER_INCLUDE_CONFIDENTIAL)", () => {
+  const cases: [string, Record<string, unknown>, string][] = [
+    ["lever_list_opportunities", {}, "/opportunities"],
+    ["lever_list_postings", {}, "/postings"],
+    ["lever_list_requisitions", {}, "/requisitions"],
+    ["lever_pipeline_summary", {}, "/opportunities"],
+    ["lever_stage_durations", {}, "/opportunities"],
+    ["lever_list_interviews", { start: "2026-01-01", end: "2026-01-31" }, "/opportunities"],
+  ];
+  const sent = (path: string) => lever.calls.find((c) => c.path === path)?.query?.confidentiality;
+
+  it.each(cases)("%s leaves confidentiality to Lever's default when the setting is off", async (name, args, path) => {
+    await setup();
+    await ctx.json(name, args);
+    expect(sent(path)).toBeUndefined();
+  });
+
+  it.each(cases)("%s sends confidentiality=all when the setting is on", async (name, args, path) => {
+    await setup({ includeConfidential: true });
+    await ctx.json(name, args);
+    expect(sent(path)).toBe("all");
+  });
+
+  it.each(cases)("%s lets an explicit confidentiality argument win", async (name, args, path) => {
+    await setup({ includeConfidential: true });
+    await ctx.json(name, { ...args, confidentiality: "non-confidential" });
+    expect(sent(path)).toBe("non-confidential");
+  });
+
+  it("describes the effective default to the model", async () => {
+    await setup({ includeConfidential: true });
+    const t = (await ctx.client.listTools()).tools.find((x) => x.name === "lever_list_opportunities");
+    const props = (t?.inputSchema.properties ?? {}) as Record<string, { description?: string }>;
+    const prop = props.confidentiality;
+    expect(prop.description).toMatch(/Default 'all'/);
+  });
+});

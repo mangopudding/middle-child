@@ -101,7 +101,10 @@ export function hintFor(status: number): string {
     case 401:
       return " — the API key was rejected. Re-save it with `npm run save-key`.";
     case 403:
-      return " — the key lacks permission for this endpoint (or confidential access). A Lever Super Admin can change key permissions.";
+      return (
+        " — the key lacks permission for this endpoint, or confidential access. A Lever Super Admin can change endpoint " +
+        "permissions; confidential access needs a new key. If LEVER_INCLUDE_CONFIDENTIAL is on, retry with confidentiality='non-confidential'."
+      );
     case 404:
       return " — not found. Check the id.";
     default:

@@ -33,6 +33,13 @@ export interface ServerConfig {
    */
   eeoPiiEnabled: boolean;
   /**
+   * Include confidential jobs, candidates and requisitions by default (Lever's `confidentiality=all`)
+   * on every tool that supports it, including the summary tools. Needs a key created with
+   * confidential access; otherwise those calls return 403. Off unless `LEVER_INCLUDE_CONFIDENTIAL`
+   * is `1`, `true` or `yes`. A tool's explicit `confidentiality` argument always wins.
+   */
+  includeConfidential: boolean;
+  /**
    * IANA time zone used to read dates without an offset (`2026-03-31` = that whole day there).
    * Env: `LEVER_TIMEZONE`. Default: the machine's zone. Invalid names fall back to the default.
    */
@@ -54,7 +61,7 @@ export interface ServerConfig {
  *
  * Invalid values never throw: a non-numeric or non-positive number falls back to its default, an
  * unknown time zone falls back to the machine's zone, and anything other than an explicit truthy
- * word leaves the EEO PII tool off.
+ * word leaves the EEO PII tool and confidential-by-default off.
  *
  * @param env - Environment to read; defaults to `process.env`.
  */
@@ -63,6 +70,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     const n = Number(raw);
     return raw !== undefined && raw.trim() !== "" && Number.isFinite(n) && n > 0 ? n : fallback;
   };
+  const truthy = (raw: string | undefined) => /^(1|true|yes)$/i.test(raw?.trim() ?? "");
   const tz = env.LEVER_TIMEZONE?.trim();
   const email = env.LEVER_USER_EMAIL?.trim();
   const audit = env.LEVER_AUDIT_LOG?.trim();
@@ -71,7 +79,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     keychainService: env.LEVER_KEYCHAIN_SERVICE?.trim() || DEFAULT_KEYCHAIN_SERVICE,
     maxOutputChars: Math.floor(positive(env.LEVER_MAX_OUTPUT_CHARS, DEFAULT_MAX_OUTPUT_CHARS)),
     maxDownloadBytes: Math.floor(positive(env.LEVER_MAX_DOWNLOAD_MB, DEFAULT_MAX_DOWNLOAD_MB) * 1_048_576),
-    eeoPiiEnabled: /^(1|true|yes)$/i.test(env.LEVER_ENABLE_EEO_PII?.trim() ?? ""),
+    eeoPiiEnabled: truthy(env.LEVER_ENABLE_EEO_PII),
+    includeConfidential: truthy(env.LEVER_INCLUDE_CONFIDENTIAL),
     timeZone: tz && isValidTimeZone(tz) ? tz : systemTimeZone(),
     userEmail: email || undefined,
     auditLogPath: audit || undefined,

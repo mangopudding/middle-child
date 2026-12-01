@@ -16,6 +16,7 @@ describe("loadConfig", () => {
       maxOutputChars: DEFAULT_MAX_OUTPUT_CHARS,
       maxDownloadBytes: DEFAULT_MAX_DOWNLOAD_MB * 1_048_576,
       eeoPiiEnabled: false,
+      includeConfidential: false,
       timeZone: systemTimeZone(),
       userEmail: undefined,
       auditLogPath: undefined,
@@ -65,7 +66,8 @@ describe("loadConfig", () => {
     ["0", false],
     ["on", false],
     [undefined, false],
-  ])("LEVER_ENABLE_EEO_PII=%j → %j", (v, expected) => {
+  ])("LEVER_ENABLE_EEO_PII and LEVER_INCLUDE_CONFIDENTIAL=%j → %j", (v, expected) => {
     expect(loadConfig({ LEVER_ENABLE_EEO_PII: v }).eeoPiiEnabled).toBe(expected);
+    expect(loadConfig({ LEVER_INCLUDE_CONFIDENTIAL: v }).includeConfidential).toBe(expected);
   });
 });

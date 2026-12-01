@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | Technical Requirements (TRD) |
-| **Version** | 0.3 (server 0.3.0) |
+| **Version** | 0.4 (server 0.4.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Architecture](architecture.md) |
 
 This document turns the [business requirements](business-requirements.md) (BR-n) into testable technical
@@ -75,6 +75,7 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | FR-38 | Summary tools scan at most `max_opportunities` records (default 1000; interviews 150) and report `scanned` and `capped`. | `tools.ts`, `insights.ts` | `insights.test.ts`, `tools.test.ts` |
 | FR-39 | Prompts `monday_briefing`, `interview_prep`, `candidate_debrief`, `job_health_check`, `pipeline_report` produce instructions only and reference only registered tools. | `prompts.ts` | `tools.test.ts` |
 | FR-40 | `lever_whoami` resolves identity in order: `LEVER_USER_EMAIL`; an `email` argument (given in chat); the identity already known this session; otherwise an MCP form (elicitation) with a required email field (`format: email`) and a required role pick-list (recruiter, hiring manager, HR). Declined, cancelled or invalid answers, or clients without form support, return `identified: false` with instructions to ask in chat. Emails that match no Lever user are not remembered. | `tools.ts` | `tools.test.ts` |
+| FR-42 | With `LEVER_INCLUDE_CONFIDENTIAL` on, every tool with a `confidentiality` filter (opportunities, postings, requisitions, pipeline summary, stage durations, interviews) sends `confidentiality=all` unless the caller passes a value. Off: nothing is sent, so Lever's default (non-confidential) applies. Tool schemas describe the effective default. | `config.ts`, `tools.ts` | `config.test.ts`, `tools.test.ts` |
 | FR-41 | The answer includes the role and a hint for what "my jobs" means for it (hiring manager → `hiring_manager_id`; recruiter → `owner_id`). `mine=true` on `lever_list_interviews` uses the setting or the session identity, and asks Claude to call `lever_whoami` first otherwise. | `tools.ts` | `tools.test.ts` |
 | FR-29 | On connect, the server sends model instructions describing Lever's data model and reminding it that results contain personal data. | `server.ts` | `tools.test.ts` |
 
@@ -133,6 +134,7 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | `LEVER_MAX_OUTPUT_CHARS` | `100000` | Truncation limit per tool result. Invalid values fall back to the default. |
 | `LEVER_ENABLE_EEO_PII` | off | `1`/`true`/`yes` registers `lever_list_eeo_responses_pii`. |
 | `LEVER_USER_EMAIL` | (unset) | Optional. The user's Lever email; skips the identity form. |
+| `LEVER_INCLUDE_CONFIDENTIAL` | off | `1`/`true`/`yes` includes confidential records by default. Needs a confidential-access key. |
 | `LEVER_TIMEZONE` | machine's zone | IANA zone for dates without an offset. Invalid names fall back to the machine's zone. |
 | `LEVER_MAX_DOWNLOAD_MB` | `25` | Largest download accepted. |
 | `LEVER_AUDIT_LOG` | (unset) | Path for the JSON-lines audit log. |
@@ -148,6 +150,12 @@ The key needs **read** permission on the endpoints in section 2.1. Recommended:
 
 Live status of the current key (2026-11-30): all standard read endpoints work; `confidentiality=all` and
 `/audit_events` return 403.
+
+**Planned replacement key** (decided 2026-11-30, see BRD §13): production account, read-only endpoint
+permissions as above, **confidential access enabled** at creation, and the **audit events** permission
+(the audit add-on is licensed). Save it with `npm run save-key`, then run `node scripts/live-test.mjs`:
+`confidentiality=all` and `lever_list_audit_events` should both succeed. Then set
+`LEVER_INCLUDE_CONFIDENTIAL=true` so summaries and searches include confidential records by default.
 
 ## 6. Lever API behaviours relied on
 
@@ -192,7 +200,7 @@ Test fixtures contain fictional data only. Live tests must never print record va
 | BR-11 | FR-17 | `tools.test.ts` EEO |
 | BR-12 | FR-18, NFR-S7 | `config.test.ts`, `tools.test.ts` EEO PII |
 | BR-13 | NFR-S4, NFR-S9 | `lever.test.ts` resolveApiKey |
-| BR-14 | Key permissions (section 5) | `scripts/live-test.mjs` (403 on confidential) |
+| BR-14 | Key permissions (section 5), FR-42 | `scripts/live-test.mjs` (403 on confidential); `tools.test.ts` confidential default |
 | BR-15 | FR-27 | `format.test.ts`, `tools.test.ts` result handling |
 | BR-16 | FR-28 | `format.test.ts`, `tools.test.ts` truncation |
 | BR-17 | End-user guide | `scripts/build-docs.mjs` validation |

@@ -4,7 +4,7 @@
 |---|---|
 | **Document** | Business Requirements (BRD) |
 | **Product** | `lever-mcp-server`: a read-only MCP server for the Lever ATS |
-| **Version** | 0.3 (matches server version 0.3.0) |
+| **Version** | 0.4 (matches server version 0.4.0) |
 | **Status** | Draft for review |
 | **Related** | [Technical Requirements](technical-requirements.md) · [Architecture](architecture.md) · [End-user guide](lever-user-guide.html) |
 
@@ -161,10 +161,18 @@ These are proposed targets to agree with stakeholders, not measured results.
   Disability data rules vary by jurisdiction.
 - **Least privilege.** The API key should hold read permissions only for the endpoints in use.
 
-## 13. Open questions
+## 13. Decisions and open questions
 
-1. Should a key with confidential access be issued, and if so, who may use that installation?
-2. Is the Lever audit add-on licensed, and should audit questions be supported?
-3. Who approves enabling the EEO-with-names tool, and for which purposes?
-4. Should the assistant be rolled out to all hiring managers, or to recruiters first?
-5. Is the current API key connected to production or a test account? (Data seen so far is test data.)
+Decided 2026-11-30 by the product owner:
+
+| # | Question | Decision | Follow-up |
+|---|---|---|---|
+| 1 | Production or test account? | **Production** key. | The account currently holds test postings ("[TEST] …") and 8 candidates, so live checks so far used test data in production. |
+| 2 | Confidential access? | **Enable.** | Lever can only grant it when a key is created: issue a new key with confidential access and replace the current one, then set `LEVER_INCLUDE_CONFIDENTIAL=true` so counts and searches include confidential jobs by default. Who may use a confidential-capable installation is still to be agreed (see 5). |
+| 3 | Audit add-on? | **Licensed.** | The current key returns 403 on `/audit_events`; the new key needs the audit events permission. |
+| 4 | EEO data linked to names? | **The Lever admin will enable it.** | Turning on `LEVER_ENABLE_EEO_PII` remains a deliberate step after the admin confirms the approved purpose (BR-12). |
+
+Still open:
+
+5. Who may use an installation whose key can see confidential records?
+6. Should the assistant be rolled out to all hiring managers, or to recruiters first?

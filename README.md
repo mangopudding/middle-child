@@ -88,6 +88,7 @@ clients, point them at `node /Users/simon/Documents/project-mcp-server-for-lever
 | `LEVER_TIMEZONE` | machine's zone | IANA zone for dates like `2026-03-31` (= that whole day there) |
 | `LEVER_API_BASE` | `https://api.lever.co/v1` | API root |
 | `LEVER_ENABLE_EEO_PII` | off | Registers `lever_list_eeo_responses_pii` (identifiable EEO data) |
+| `LEVER_INCLUDE_CONFIDENTIAL` | off | Include confidential jobs, candidates and requisitions by default, summaries included. Needs a key created with confidential access |
 | `LEVER_MAX_OUTPUT_CHARS` | `100000` | Results above this keep whole records only (always valid JSON) |
 | `LEVER_MAX_DOWNLOAD_MB` | `25` | Largest resume/file/offer download accepted |
 | `LEVER_AUDIT_LOG` | (unset) | Path of a JSON-lines log of tool calls (tool, time, outcome, Lever ids; no names, emails or text) |
@@ -129,6 +130,14 @@ Most tools accept `fields` to return only some fields. `lever_list_postings` lea
 `include` contains `content`, and also filters by title `text`, `owner_id` and `hiring_manager_id`;
 `lever_list_users` filters by `name`; `lever_list_opportunities` by `owner_id`. Notes marked secret in Lever
 are hidden unless `include_secret_notes` is set.
+
+## Confidential records
+
+Lever hides confidential jobs, candidates and requisitions unless a request asks for them
+(`confidentiality=all`), and only keys **created** with confidential access may ask. With
+`LEVER_INCLUDE_CONFIDENTIAL=true`, every tool that supports it asks by default, so pipeline counts and
+interview searches include confidential jobs. An explicit `confidentiality` argument still wins. Turn it on
+only after saving a confidential-access key; with the current key it causes 403 errors.
 
 ## Who is "me"?
 
