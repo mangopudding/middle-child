@@ -6,8 +6,7 @@
         "/Users/simon/Documents/project-mcp-server-for-lever/dist/index.js"
       ],
       "env": {
-        "LEVER_ENABLE_EEO_PII": "false",
-        "LEVER_INCLUDE_CONFIDENTIAL": "false"
+        "LEVER_PROFILE": "standard"
       }
     }
   }

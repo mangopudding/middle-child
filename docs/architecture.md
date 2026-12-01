@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | Technical design / architecture |
-| **Version** | 0.4 (server 0.4.0) |
+| **Version** | 0.5 (server 0.5.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Technical Requirements](technical-requirements.md) |
 
 ## 1. Overview
@@ -244,6 +244,19 @@ held in memory for the process lifetime. Clients without form support fall back 
 needed avoids per-user configuration and keeps the email out of the repository. The role sets defaults
 ("my jobs" = hiring manager vs owner). Identity is deliberately not treated as authentication: anyone
 could type any email, and the shared key's access is unchanged.
+
+### ADR-13: Two setups, with the standard limits enforced in code
+
+**Decision.** `LEVER_PROFILE` is `standard` (default) or `restricted`. The standard setup ignores the
+EEO-with-names and confidential switches, never registers the EEO-with-names tool, rejects any
+`confidentiality` other than `non-confidential` at schema validation, and sends nothing else to Lever.
+Each setup reads its key from its own Keychain item.
+
+**Why.** Rollout to everyone means many machines and many people. Hiring managers must not see individual
+EEO answers or confidential searches. A shared key with confidential access ignores Lever's per-person
+confidentiality, so the protection cannot rely on the key alone. Enforcing the limit in the server keeps a
+standard installation safe even if someone loads the restricted key or flips a setting, and the safe setup is
+what you get by default.
 
 ## 6. Data handling
 

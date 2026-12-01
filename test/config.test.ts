@@ -5,12 +5,14 @@ import {
   DEFAULT_MAX_DOWNLOAD_MB,
   DEFAULT_MAX_OUTPUT_CHARS,
   loadConfig,
+  RESTRICTED_KEYCHAIN_SERVICE,
 } from "../src/config.js";
 import { systemTimeZone } from "../src/dates.js";
 
 describe("loadConfig", () => {
   it("uses safe defaults for an empty environment", () => {
     expect(loadConfig({})).toEqual({
+      profile: "standard",
       baseUrl: DEFAULT_BASE_URL,
       keychainService: DEFAULT_KEYCHAIN_SERVICE,
       maxOutputChars: DEFAULT_MAX_OUTPUT_CHARS,
@@ -66,8 +68,29 @@ describe("loadConfig", () => {
     ["0", false],
     ["on", false],
     [undefined, false],
-  ])("LEVER_ENABLE_EEO_PII and LEVER_INCLUDE_CONFIDENTIAL=%j → %j", (v, expected) => {
-    expect(loadConfig({ LEVER_ENABLE_EEO_PII: v }).eeoPiiEnabled).toBe(expected);
-    expect(loadConfig({ LEVER_INCLUDE_CONFIDENTIAL: v }).includeConfidential).toBe(expected);
+  ])("restricted setup: LEVER_ENABLE_EEO_PII and LEVER_INCLUDE_CONFIDENTIAL=%j → %j", (v, expected) => {
+    expect(loadConfig({ LEVER_PROFILE: "restricted", LEVER_ENABLE_EEO_PII: v }).eeoPiiEnabled).toBe(expected);
+    expect(loadConfig({ LEVER_PROFILE: "restricted", LEVER_INCLUDE_CONFIDENTIAL: v }).includeConfidential).toBe(expected);
+  });
+
+  it("the standard setup ignores the sensitive switches", () => {
+    const c = loadConfig({ LEVER_ENABLE_EEO_PII: "true", LEVER_INCLUDE_CONFIDENTIAL: "true" });
+    expect(c).toMatchObject({ profile: "standard", eeoPiiEnabled: false, includeConfidential: false });
+  });
+
+  it.each([
+    ["restricted", "restricted"],
+    [" RESTRICTED ", "restricted"],
+    ["standard", "standard"],
+    ["admin", "standard"],
+    ["", "standard"],
+  ])("LEVER_PROFILE=%j → %s", (v, expected) => {
+    expect(loadConfig({ LEVER_PROFILE: v }).profile).toBe(expected);
+  });
+
+  it("uses a separate Keychain item per setup unless one is named", () => {
+    expect(loadConfig({}).keychainService).toBe(DEFAULT_KEYCHAIN_SERVICE);
+    expect(loadConfig({ LEVER_PROFILE: "restricted" }).keychainService).toBe(RESTRICTED_KEYCHAIN_SERVICE);
+    expect(loadConfig({ LEVER_PROFILE: "restricted", LEVER_KEYCHAIN_SERVICE: "x" }).keychainService).toBe("x");
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "lever-mcp-server",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Local read-only MCP server for the Lever ATS API",
   "main": "dist/index.js",
   "scripts": {
@@ -15,7 +15,8 @@
     "typecheck": "tsc -p tsconfig.test.json",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "lint": "oxlint --deny-warnings",
-    "docs:check": "npm run -s build:docs && git diff --exit-code --stat -- docs/site docs/lever-user-guide.html"
+    "docs:check": "npm run -s build:docs && git diff --exit-code --stat -- docs/site docs/lever-user-guide.html",
+    "save-key:restricted": "LEVER_KEYCHAIN_SERVICE=lever-api-key-restricted bash scripts/save-key.sh"
   },
   "license": "UNLICENSED",
   "type": "module",

@@ -363,9 +363,9 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
             <div><span>Resumes and attachments (text extracted)</span><span class="st on">Available</span></div>
             <div><span>Anonymous EEO survey totals</span><span class="st on">Available</span></div>
             <div><span>“My jobs” and “my interviews”</span><span class="st on">Asks who you are once</span></div>
-            <div><span>Confidential jobs and candidates</span><span class="st off">Not on this key</span></div>
+            <div><span>Confidential jobs and candidates</span><span class="st off">Restricted setup only</span></div>
             <div><span>Audit log</span><span class="st off">Not enabled</span></div>
-            <div><span>EEO answers linked to names</span><span class="st off">Off by default</span></div>
+            <div><span>EEO answers linked to names</span><span class="st off">Restricted setup only</span></div>
           </div>
         </div>
         <div class="limit">
@@ -388,8 +388,8 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
         <h2>Common questions</h2>
       </header>
       <div class="faq">
-        <details><summary>Why can't it find a candidate I know is in Lever?</summary><p>Check the spelling of the email address, and whether the candidate is on a confidential job. Confidential records only appear when the connection's API key was created with confidential access and your administrator has turned on confidential records for the assistant.</p></details>
-        <details><summary>Some questions have an orange label. What does it mean?</summary><p>They need something the current setup doesn't have: a key with confidential access, Lever's audit add-on, or the switch that allows EEO answers linked to names. Tick “Works with current setup” to hide them. Ask your Lever administrator if you need them.</p></details>
+        <details><summary>Why can't it find a candidate I know is in Lever?</summary><p>Check the spelling of the email address, and whether the candidate is on a confidential job. The assistant comes in two setups. The standard setup, which most people have, never shows confidential jobs or candidates. A restricted setup for named recruiting-operations, HR and compliance users can. Ask your recruiting operations team if you need access.</p></details>
+        <details><summary>Some questions have an orange label. What does it mean?</summary><p>“Restricted setup only” questions use confidential records or EEO answers linked to names, which only the restricted setup for named recruiting-operations, HR and compliance users can see. “Needs audit permission” questions read Lever's audit log, which needs that permission on the restricted key. Tick “Works with current setup” to hide them.</p></details>
         <details><summary>Are the numbers official reports?</summary><p>No. Pipeline counts and time-in-stage are calculated exactly from the records the assistant reads, and each answer says how many records it checked. Other figures are worked out by Claude. For numbers you will publish or report upward, confirm them with Lever's own reports.</p></details>
         <details><summary>Why does it ask who I am?</summary><p>Lever's connection belongs to the whole company account, so it can't tell who is asking. The first time you ask about “my jobs” or “my interviews”, a short form asks for your Lever email and whether you're a recruiter, hiring manager or in HR. It's remembered until you close Claude and isn't saved anywhere. If your app can't show the form, Claude asks in chat instead. Your role only changes what “my jobs” means: jobs you own as a recruiter, or jobs where you're the hiring manager. It doesn't change what you can see.</p></details>
         <details><summary>Do dates like “2026-03-31” include the whole day?</summary><p>Yes. A date on its own means that whole day in your time zone, so “created by 2026-03-31” includes everything on 31 March.</p></details>
@@ -436,9 +436,9 @@ const TOOL_INFO = {
   lever_list_eeo_responses_pii: "EEO responses linked to candidates. Off unless an administrator turns it on.",
 };
 const NEEDS = {
-  conf: "Needs confidential access",
-  audit: "Needs audit add-on",
-  pii: "Needs EEO-with-names switch",
+  conf: "Restricted setup only",
+  audit: "Needs audit permission",
+  pii: "Restricted setup only",
 };
 const PERSONA = { R: "Recruiter", H: "Hiring manager", B: "Recruiter & hiring manager" };
 const PAGE = 60;

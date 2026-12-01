@@ -84,15 +84,16 @@ clients, point them at `node /Users/simon/Documents/project-mcp-server-for-lever
 
 | Env var | Default | Purpose |
 |---|---|---|
+| `LEVER_PROFILE` | `standard` | `standard` (everyone) or `restricted` (named recruiting-ops, HR and compliance users). Anything else is `standard` |
 | `LEVER_USER_EMAIL` | (unset) | Optional. Skips the "who are you?" form for a single-user install |
 | `LEVER_TIMEZONE` | machine's zone | IANA zone for dates like `2026-03-31` (= that whole day there) |
 | `LEVER_API_BASE` | `https://api.lever.co/v1` | API root |
-| `LEVER_ENABLE_EEO_PII` | off | Registers `lever_list_eeo_responses_pii` (identifiable EEO data) |
-| `LEVER_INCLUDE_CONFIDENTIAL` | off | Include confidential jobs, candidates and requisitions by default, summaries included. Needs a key created with confidential access |
+| `LEVER_ENABLE_EEO_PII` | off | **Restricted setup only.** Registers `lever_list_eeo_responses_pii` (identifiable EEO data) |
+| `LEVER_INCLUDE_CONFIDENTIAL` | off | **Restricted setup only.** Include confidential jobs, candidates and requisitions by default, summaries included. Needs a key created with confidential access |
 | `LEVER_MAX_OUTPUT_CHARS` | `100000` | Results above this keep whole records only (always valid JSON) |
 | `LEVER_MAX_DOWNLOAD_MB` | `25` | Largest resume/file/offer download accepted |
 | `LEVER_AUDIT_LOG` | (unset) | Path of a JSON-lines log of tool calls (tool, time, outcome, Lever ids; no names, emails or text) |
-| `LEVER_KEYCHAIN_SERVICE` | `lever-api-key` | Keychain item name |
+| `LEVER_KEYCHAIN_SERVICE` | `lever-api-key` (standard), `lever-api-key-restricted` (restricted) | Keychain item name |
 
 Set these in the `env` block of `.mcp.json` (or your client's MCP settings), then restart the client.
 
@@ -131,12 +132,35 @@ Most tools accept `fields` to return only some fields. `lever_list_postings` lea
 `lever_list_users` filters by `name`; `lever_list_opportunities` by `owner_id`. Notes marked secret in Lever
 are hidden unless `include_secret_notes` is set.
 
+## Two setups
+
+The assistant is rolled out to everyone, in two setups:
+
+| | Standard | Restricted |
+|---|---|---|
+| Who | All recruiters and hiring managers | Named recruiting-ops, HR and compliance users |
+| `LEVER_PROFILE` | `standard` (the default; what `.mcp.json` uses) | `restricted` |
+| API key | A key **without** confidential access, in Keychain item `lever-api-key` | A key **with** confidential access and audit events, in `lever-api-key-restricted` |
+| Save the key with | `npm run save-key` | `npm run save-key:restricted` |
+| Confidential records | Never. The option isn't offered and nothing but `non-confidential` is sent, even if a confidential key is used by mistake | With `LEVER_INCLUDE_CONFIDENTIAL=true`, or per request |
+| EEO data linked to names | Never registered | With `LEVER_ENABLE_EEO_PII=true`, for its approved purpose |
+
+The standard setup's limits are enforced in code, not only by its key or settings: `LEVER_ENABLE_EEO_PII` and
+`LEVER_INCLUDE_CONFIDENTIAL` are ignored unless `LEVER_PROFILE=restricted`.
+
+**Restricted users** keep the committed standard `.mcp.json` and override it on their own machine with a local
+(uncommitted) server entry of the same name, which takes precedence in Claude Code:
+
+```bash
+claude mcp add lever-readonly --scope local -e LEVER_PROFILE=restricted -e LEVER_INCLUDE_CONFIDENTIAL=true -e LEVER_ENABLE_EEO_PII=true -- node /Users/simon/Documents/project-mcp-server-for-lever/dist/index.js
+```
+
 ## Confidential records
 
 Lever hides confidential jobs, candidates and requisitions unless a request asks for them
 (`confidentiality=all`), and only keys **created** with confidential access may ask. With
-`LEVER_INCLUDE_CONFIDENTIAL=true`, every tool that supports it asks by default, so pipeline counts and
-interview searches include confidential jobs. An explicit `confidentiality` argument still wins. Turn it on
+`LEVER_INCLUDE_CONFIDENTIAL=true` in the restricted setup, every tool that supports it asks by default, so
+pipeline counts and interview searches include confidential jobs. An explicit `confidentiality` argument still wins. Turn it on
 only after saving a confidential-access key; with the current key it causes 403 errors.
 
 ## Who is "me"?

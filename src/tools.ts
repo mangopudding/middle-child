@@ -32,10 +32,17 @@ import {
   type InterviewLike,
   type OpportunityLike,
 } from "./insights.js";
+import type { Profile } from "./config.js";
 import type { LeverReader, ListPage, Query } from "./lever.js";
 
 /** Options that change which tools are registered and how they behave. */
 export interface ToolOptions {
+  /**
+   * Which setup this is. Only `restricted` may use confidential records or EEO data linked to names;
+   * anything else (including unset) behaves as `standard` and ignores `eeoPiiEnabled` and
+   * `includeConfidential`.
+   */
+  profile?: Profile;
   /** Maximum characters per tool result. Default {@link DEFAULT_MAX_OUTPUT_CHARS}. */
   maxOutputChars?: number;
   /** Register `lever_list_eeo_responses_pii` (identifiable EEO data). Default `false`. */
@@ -203,18 +210,33 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
   const tz = options.timeZone ?? systemTimeZone();
   const now = options.now ?? Date.now;
   let identity: SessionIdentity | undefined;
+  /** Only the restricted setup may reach confidential records or EEO data linked to names. */
+  const restricted = options.profile === "restricted";
   /** Lever's `confidentiality` value to send when the caller didn't choose one. */
-  const defaultConfidentiality: Confidentiality | undefined = options.includeConfidential ? "all" : undefined;
-  const conf = (explicit: Confidentiality | undefined) => explicit ?? defaultConfidentiality;
-  /** Schema for a `confidentiality` argument, describing the effective default. */
-  const confidentialitySchema = z
-    .enum(CONFIDENTIALITY)
-    .optional()
-    .describe(
-      options.includeConfidential
-        ? "Default 'all' (confidential records included). Set 'non-confidential' to leave them out."
-        : "Default non-confidential. 'all' includes confidential records if the API key has confidential access.",
-    );
+  const defaultConfidentiality: Confidentiality | undefined = restricted && options.includeConfidential ? "all" : undefined;
+  /**
+   * The `confidentiality` value to send. In the standard setup nothing but `non-confidential` ever
+   * leaves the server, so a key with confidential access still can't expose confidential records.
+   */
+  const conf = (explicit: Confidentiality | undefined) =>
+    restricted ? (explicit ?? defaultConfidentiality) : explicit === "non-confidential" ? explicit : undefined;
+  /** Schema for a `confidentiality` argument, describing what this setup allows. */
+  const confidentialitySchema = restricted
+    ? z
+        .enum(CONFIDENTIALITY)
+        .optional()
+        .describe(
+          options.includeConfidential
+            ? "Default 'all' (confidential records included). Set 'non-confidential' to leave them out."
+            : "Default non-confidential. 'all' includes confidential records if the API key has confidential access.",
+        )
+    : z
+        .enum(CONFIDENTIALITY)
+        .refine((v) => v === "non-confidential", {
+          message: "This is the standard setup: confidential records are not available. Leave confidentiality out.",
+        })
+        .optional()
+        .describe("Not available in this setup: confidential records are always left out.");
   const start = (v: string | number | undefined) => toMs(v, "start", tz);
   const end = (v: string | number | undefined) => toMs(v, "end", tz);
 
@@ -319,6 +341,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
 
   const describe = (who: SessionIdentity) => ({
     identified: true,
+    setup: restricted ? "restricted" : "standard",
     source: who.source,
     role: who.role ? USER_ROLES[who.role] : null,
     user: who.user,
@@ -956,7 +979,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
     (a) => lever.get("/eeo/responses", { fromDate: start(a.from_date), toDate: end(a.to_date) }),
   );
 
-  if (options.eeoPiiEnabled) {
+  if (restricted && options.eeoPiiEnabled) {
     tool(
       "lever_list_eeo_responses_pii",
       "List EEO responses WITH PII",

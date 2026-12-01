@@ -26,6 +26,6 @@ const server = createServer(lever, {
 
 await server.connect(new StdioServerTransport());
 console.error(
-  `lever-readonly MCP server running on stdio (time zone ${config.timeZone}` +
+  `lever-readonly MCP server running on stdio (${config.profile} setup, time zone ${config.timeZone}` +
     `${config.userEmail ? ", user configured" : ""}${config.auditLogPath ? ", audit log on" : ""})`,
 );

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | Technical Requirements (TRD) |
-| **Version** | 0.4 (server 0.4.0) |
+| **Version** | 0.5 (server 0.5.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Architecture](architecture.md) |
 
 This document turns the [business requirements](business-requirements.md) (BR-n) into testable technical
@@ -76,6 +76,7 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | FR-39 | Prompts `monday_briefing`, `interview_prep`, `candidate_debrief`, `job_health_check`, `pipeline_report` produce instructions only and reference only registered tools. | `prompts.ts` | `tools.test.ts` |
 | FR-40 | `lever_whoami` resolves identity in order: `LEVER_USER_EMAIL`; an `email` argument (given in chat); the identity already known this session; otherwise an MCP form (elicitation) with a required email field (`format: email`) and a required role pick-list (recruiter, hiring manager, HR). Declined, cancelled or invalid answers, or clients without form support, return `identified: false` with instructions to ask in chat. Emails that match no Lever user are not remembered. | `tools.ts` | `tools.test.ts` |
 | FR-42 | With `LEVER_INCLUDE_CONFIDENTIAL` on, every tool with a `confidentiality` filter (opportunities, postings, requisitions, pipeline summary, stage durations, interviews) sends `confidentiality=all` unless the caller passes a value. Off: nothing is sent, so Lever's default (non-confidential) applies. Tool schemas describe the effective default. | `config.ts`, `tools.ts` | `config.test.ts`, `tools.test.ts` |
+| FR-43 | `LEVER_PROFILE` selects the setup: `restricted`, or `standard` for anything else including unset. In `standard`, `LEVER_ENABLE_EEO_PII` and `LEVER_INCLUDE_CONFIDENTIAL` are ignored, `lever_list_eeo_responses_pii` is never registered, a `confidentiality` of `all`/`confidential` is rejected before any request, and no value other than `non-confidential` is ever sent. Server instructions and `lever_whoami` state the setup. | `config.ts`, `tools.ts`, `server.ts` | `config.test.ts`, `tools.test.ts` |
 | FR-41 | The answer includes the role and a hint for what "my jobs" means for it (hiring manager → `hiring_manager_id`; recruiter → `owner_id`). `mine=true` on `lever_list_interviews` uses the setting or the session identity, and asks Claude to call `lever_whoami` first otherwise. | `tools.ts` | `tools.test.ts` |
 | FR-29 | On connect, the server sends model instructions describing Lever's data model and reminding it that results contain personal data. | `server.ts` | `tools.test.ts` |
 
@@ -98,6 +99,7 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | NFR-S11 | `save-key.sh` never places the key on a command line: it reaches `security` (`-i`) and `curl` (`-K -`) on stdin via the shell's built-in `printf`, after a character-set check. | `scripts/save-key.sh` | Manual (stdin mechanisms verified) |
 | NFR-S12 | The optional audit log (`LEVER_AUDIT_LOG`) records tool name, time, outcome, duration, argument names and id-shaped values of `*_id` arguments only — never emails, names, text or dates. The file is created with mode 0600. A failing sink never breaks a tool call. | `audit.ts` | `audit.test.ts`, `tools.test.ts` |
 | NFR-S13 | Server instructions tell the model to treat candidate-written text (resumes, form answers) as data, never as instructions. | `server.ts` | Code review |
+| NFR-S15 | Each setup has its own Keychain item (`lever-api-key`, `lever-api-key-restricted`) so the confidential-access key is only on machines of restricted users. The standard setup stays safe even if given a confidential-access key by mistake (FR-43). | `config.ts`, `scripts/save-key.sh` | `config.test.ts`, `tools.test.ts` |
 | NFR-S14 | The user's identity is held in server memory only for the life of the process; it is never written to disk, logs or the audit log. It is a filtering convenience, not authentication, and grants no extra access. | `tools.ts` | `tools.test.ts`; code review |
 
 ### 3.2 Reliability and performance
@@ -129,12 +131,13 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | Variable | Default | Purpose |
 |---|---|---|
 | `LEVER_API_KEY` | (unset) | API key. Overrides the Keychain. Avoid on shared machines. |
-| `LEVER_KEYCHAIN_SERVICE` | `lever-api-key` | Keychain item holding the key. |
+| `LEVER_KEYCHAIN_SERVICE` | `lever-api-key` (standard) / `lever-api-key-restricted` (restricted) | Keychain item holding the key. |
 | `LEVER_API_BASE` | `https://api.lever.co/v1` | API root, for example `https://api.eu.lever.co/v1`. |
 | `LEVER_MAX_OUTPUT_CHARS` | `100000` | Truncation limit per tool result. Invalid values fall back to the default. |
-| `LEVER_ENABLE_EEO_PII` | off | `1`/`true`/`yes` registers `lever_list_eeo_responses_pii`. |
+| `LEVER_ENABLE_EEO_PII` | off | Restricted setup only. `1`/`true`/`yes` registers `lever_list_eeo_responses_pii`. |
 | `LEVER_USER_EMAIL` | (unset) | Optional. The user's Lever email; skips the identity form. |
-| `LEVER_INCLUDE_CONFIDENTIAL` | off | `1`/`true`/`yes` includes confidential records by default. Needs a confidential-access key. |
+| `LEVER_INCLUDE_CONFIDENTIAL` | off | Restricted setup only. `1`/`true`/`yes` includes confidential records by default. Needs a confidential-access key. |
+| `LEVER_PROFILE` | `standard` | `standard` or `restricted`; anything else is `standard`. |
 | `LEVER_TIMEZONE` | machine's zone | IANA zone for dates without an offset. Invalid names fall back to the machine's zone. |
 | `LEVER_MAX_DOWNLOAD_MB` | `25` | Largest download accepted. |
 | `LEVER_AUDIT_LOG` | (unset) | Path for the JSON-lines audit log. |
@@ -151,9 +154,13 @@ The key needs **read** permission on the endpoints in section 2.1. Recommended:
 Live status of the current key (2026-11-30): all standard read endpoints work; `confidentiality=all` and
 `/audit_events` return 403.
 
-**Planned replacement key** (decided 2026-11-30, see BRD §13): production account, read-only endpoint
+**Two keys** (decided 2026-12-01, see BRD §13): a **standard key** for everyone, with read permissions as
+above and **no** confidential access, saved with `npm run save-key`; and a **restricted key** for named
+users, as below, saved with `npm run save-key:restricted`.
+
+**Restricted key** (decided 2026-11-30, see BRD §13): production account, read-only endpoint
 permissions as above, **confidential access enabled** at creation, and the **audit events** permission
-(the audit add-on is licensed). Save it with `npm run save-key`, then run `node scripts/live-test.mjs`:
+(the audit add-on is licensed). Save it with `npm run save-key:restricted`, then run `LEVER_PROFILE=restricted node scripts/live-test.mjs`:
 `confidentiality=all` and `lever_list_audit_events` should both succeed. Then set
 `LEVER_INCLUDE_CONFIDENTIAL=true` so summaries and searches include confidential records by default.
 
@@ -200,7 +207,8 @@ Test fixtures contain fictional data only. Live tests must never print record va
 | BR-11 | FR-17 | `tools.test.ts` EEO |
 | BR-12 | FR-18, NFR-S7 | `config.test.ts`, `tools.test.ts` EEO PII |
 | BR-13 | NFR-S4, NFR-S9 | `lever.test.ts` resolveApiKey |
-| BR-14 | Key permissions (section 5), FR-42 | `scripts/live-test.mjs` (403 on confidential); `tools.test.ts` confidential default |
+| BR-24 | FR-43, NFR-S15 | `config.test.ts`, `tools.test.ts` setups |
+| BR-14 | Key permissions (section 5), FR-42, FR-43 | `scripts/live-test.mjs` (403 on confidential); `tools.test.ts` confidential default |
 | BR-15 | FR-27 | `format.test.ts`, `tools.test.ts` result handling |
 | BR-16 | FR-28 | `format.test.ts`, `tools.test.ts` truncation |
 | BR-17 | End-user guide | `scripts/build-docs.mjs` validation |

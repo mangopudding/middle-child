@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Save the Lever API key into the macOS Keychain via a native hidden-input dialog, then verify it.
 #
-#   npm run save-key
+#   npm run save-key              # standard setup  → Keychain item "lever-api-key"
+#   npm run save-key:restricted   # restricted setup → Keychain item "lever-api-key-restricted"
 #
 # Why a dialog: the interactive `security ... -w` prompt silently truncates at 128 chars (Lever keys
 # can be ~645), and clipboard-based one-liners break when copying the command replaces the key.
@@ -12,10 +13,12 @@ set -euo pipefail
 
 SERVICE="${LEVER_KEYCHAIN_SERVICE:-lever-api-key}"
 
-KEY="$(osascript <<'OSA' 2>/dev/null || true
+# The item name reaches the dialog as an argument (it is not secret); the key itself never does.
+KEY="$(osascript - "$SERVICE" <<'OSA' 2>/dev/null || true
+on run argv
 try
   set r to display dialog "Paste your Lever API key, then click Save." & return & return & ¬
-    "It is stored in the macOS Keychain (item: lever-api-key) and never shown." ¬
+    "It is stored in the macOS Keychain (item: " & (item 1 of argv) & ") and never shown." ¬
     default answer "" with hidden answer with title "Lever MCP server" ¬
     buttons {"Cancel", "Save"} default button "Save" cancel button "Cancel" ¬
     with icon note giving up after 300
@@ -24,6 +27,7 @@ try
 on error
   return ""
 end try
+end run
 OSA
 )"
 KEY="$(printf '%s' "$KEY" | tr -d '\r\n')"

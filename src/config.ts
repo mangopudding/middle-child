@@ -10,8 +10,20 @@ import { isValidTimeZone, systemTimeZone } from "./dates.js";
 
 /** Default Lever API root (US data centre). */
 export const DEFAULT_BASE_URL = "https://api.lever.co/v1";
-/** Default macOS Keychain item (service name) that holds the Lever API key. */
+/** Default macOS Keychain item (service name) that holds the standard setup's Lever API key. */
 export const DEFAULT_KEYCHAIN_SERVICE = "lever-api-key";
+/** Default Keychain item for the restricted setup's key (confidential access). */
+export const RESTRICTED_KEYCHAIN_SERVICE = "lever-api-key-restricted";
+
+/**
+ * Which setup this installation is.
+ *
+ * - `standard`: for everyone. Confidential records and EEO data linked to names are unavailable,
+ *   whatever the other settings or the key allow.
+ * - `restricted`: for named recruiting-ops, HR and compliance users. Confidential records and EEO
+ *   data linked to names can be turned on with their own settings.
+ */
+export type Profile = "standard" | "restricted";
 /** Default cap on the size of one tool result, in characters. */
 export const DEFAULT_MAX_OUTPUT_CHARS = 100_000;
 /** Default cap on one document download, in megabytes. */
@@ -19,9 +31,14 @@ export const DEFAULT_MAX_DOWNLOAD_MB = 25;
 
 /** Resolved server configuration. */
 export interface ServerConfig {
+  /** Env: `LEVER_PROFILE` (`standard` or `restricted`). Anything else, or unset, is `standard`. */
+  profile: Profile;
   /** Lever API root, without a trailing slash. Env: `LEVER_API_BASE`. */
   baseUrl: string;
-  /** Keychain service name for the API key. Env: `LEVER_KEYCHAIN_SERVICE`. */
+  /**
+   * Keychain service name for the API key. Env: `LEVER_KEYCHAIN_SERVICE`. Default: `lever-api-key`
+   * for the standard setup, `lever-api-key-restricted` for the restricted one.
+   */
   keychainService: string;
   /** Tool results longer than this are shortened. Env: `LEVER_MAX_OUTPUT_CHARS`. */
   maxOutputChars: number;
@@ -29,14 +46,15 @@ export interface ServerConfig {
   maxDownloadBytes: number;
   /**
    * Whether to register `lever_list_eeo_responses_pii`, which returns EEO answers linked to named
-   * candidates. Off unless `LEVER_ENABLE_EEO_PII` is `1`, `true` or `yes`.
+   * candidates. Only in the restricted setup, and only when `LEVER_ENABLE_EEO_PII` is `1`, `true` or `yes`.
    */
   eeoPiiEnabled: boolean;
   /**
    * Include confidential jobs, candidates and requisitions by default (Lever's `confidentiality=all`)
    * on every tool that supports it, including the summary tools. Needs a key created with
-   * confidential access; otherwise those calls return 403. Off unless `LEVER_INCLUDE_CONFIDENTIAL`
-   * is `1`, `true` or `yes`. A tool's explicit `confidentiality` argument always wins.
+   * confidential access; otherwise those calls return 403. Only in the restricted setup, and only
+   * when `LEVER_INCLUDE_CONFIDENTIAL` is `1`, `true` or `yes`. A tool's explicit `confidentiality`
+   * argument always wins.
    */
   includeConfidential: boolean;
   /**
@@ -60,8 +78,9 @@ export interface ServerConfig {
  * Build the server configuration from environment variables, falling back to safe defaults.
  *
  * Invalid values never throw: a non-numeric or non-positive number falls back to its default, an
- * unknown time zone falls back to the machine's zone, and anything other than an explicit truthy
- * word leaves the EEO PII tool and confidential-by-default off.
+ * unknown time zone falls back to the machine's zone, an unknown profile is `standard`, and anything
+ * other than an explicit truthy word, in the restricted setup, leaves the EEO PII tool and
+ * confidential-by-default off.
  *
  * @param env - Environment to read; defaults to `process.env`.
  */
@@ -71,16 +90,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     return raw !== undefined && raw.trim() !== "" && Number.isFinite(n) && n > 0 ? n : fallback;
   };
   const truthy = (raw: string | undefined) => /^(1|true|yes)$/i.test(raw?.trim() ?? "");
+  const profile: Profile = env.LEVER_PROFILE?.trim().toLowerCase() === "restricted" ? "restricted" : "standard";
+  const restricted = profile === "restricted";
   const tz = env.LEVER_TIMEZONE?.trim();
   const email = env.LEVER_USER_EMAIL?.trim();
   const audit = env.LEVER_AUDIT_LOG?.trim();
   return {
     baseUrl: (env.LEVER_API_BASE?.trim() || DEFAULT_BASE_URL).replace(/\/+$/, ""),
-    keychainService: env.LEVER_KEYCHAIN_SERVICE?.trim() || DEFAULT_KEYCHAIN_SERVICE,
+    profile,
+    keychainService: env.LEVER_KEYCHAIN_SERVICE?.trim() || (restricted ? RESTRICTED_KEYCHAIN_SERVICE : DEFAULT_KEYCHAIN_SERVICE),
     maxOutputChars: Math.floor(positive(env.LEVER_MAX_OUTPUT_CHARS, DEFAULT_MAX_OUTPUT_CHARS)),
     maxDownloadBytes: Math.floor(positive(env.LEVER_MAX_DOWNLOAD_MB, DEFAULT_MAX_DOWNLOAD_MB) * 1_048_576),
-    eeoPiiEnabled: truthy(env.LEVER_ENABLE_EEO_PII),
-    includeConfidential: truthy(env.LEVER_INCLUDE_CONFIDENTIAL),
+    // The standard setup can never turn these on, whatever the environment says.
+    eeoPiiEnabled: restricted && truthy(env.LEVER_ENABLE_EEO_PII),
+    includeConfidential: restricted && truthy(env.LEVER_INCLUDE_CONFIDENTIAL),
     timeZone: tz && isValidTimeZone(tz) ? tz : systemTimeZone(),
     userEmail: email || undefined,
     auditLogPath: audit || undefined,

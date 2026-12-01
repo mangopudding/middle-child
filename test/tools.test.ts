@@ -27,7 +27,8 @@ describe("server", () => {
   it("identifies itself and sends model instructions", async () => {
     await setup();
     expect(ctx.client.getServerVersion()?.name).toBe(SERVER_NAME);
-    expect(ctx.client.getInstructions()).toBe(SERVER_INSTRUCTIONS);
+    expect(ctx.client.getInstructions()?.startsWith(SERVER_INSTRUCTIONS)).toBe(true);
+    expect(ctx.client.getInstructions()).toMatch(/This is the standard setup/);
   });
 
   it("registers 21 tools, all annotated read-only and non-destructive", async () => {
@@ -43,14 +44,14 @@ describe("server", () => {
   });
 
   it("adds the EEO PII tool only when enabled", async () => {
-    await setup({ eeoPiiEnabled: true });
+    await setup({ profile: "restricted", eeoPiiEnabled: true });
     const { tools } = await ctx.client.listTools();
     expect(tools).toHaveLength(22);
     expect(tools.map((t) => t.name)).toContain("lever_list_eeo_responses_pii");
   });
 
   it("no tool name suggests a write operation", async () => {
-    await setup({ eeoPiiEnabled: true });
+    await setup({ profile: "restricted", eeoPiiEnabled: true });
     const { tools } = await ctx.client.listTools();
     for (const t of tools) {
       expect(t.name).toMatch(/^lever_/);
@@ -85,7 +86,7 @@ describe("input validation", () => {
 
 describe("result handling", () => {
   it("turns Lever API errors into isError results with hints", async () => {
-    await setup();
+    await setup({ profile: "restricted" });
     lever.respond = () => {
       throw new LeverApiError(403, "NotAuthorized", "no confidential access", "/v1/postings");
     };
@@ -106,7 +107,7 @@ describe("result handling", () => {
 
 describe("opportunities", () => {
   it("lever_list_opportunities maps filters, converts dates, and passes arrays", async () => {
-    await setup();
+    await setup({ profile: "restricted" });
     await ctx.json("lever_list_opportunities", {
       email: "a@x.com",
       stage_id: ["s1", "s2"],
@@ -330,7 +331,7 @@ describe("audit and EEO", () => {
     expect(lever.only()).toMatchObject({ method: "get", path: "/eeo/responses", query: { fromDate: T0, toDate: T1 } });
   });
   it("lever_list_eeo_responses_pii (when enabled)", async () => {
-    await setup({ eeoPiiEnabled: true });
+    await setup({ profile: "restricted", eeoPiiEnabled: true });
     await ctx.json("lever_list_eeo_responses_pii", { created_at_start: T0, expand: ["contact"], limit: 2 });
     expect(lever.only()).toMatchObject({ method: "list", path: "/eeo/responses/pii", query: { created_at_start: T0, expand: ["contact"], limit: 2 } });
   });
@@ -777,28 +778,109 @@ describe("confidential records by default (LEVER_INCLUDE_CONFIDENTIAL)", () => {
   const sent = (path: string) => lever.calls.find((c) => c.path === path)?.query?.confidentiality;
 
   it.each(cases)("%s leaves confidentiality to Lever's default when the setting is off", async (name, args, path) => {
-    await setup();
+    await setup({ profile: "restricted" });
     await ctx.json(name, args);
     expect(sent(path)).toBeUndefined();
   });
 
   it.each(cases)("%s sends confidentiality=all when the setting is on", async (name, args, path) => {
-    await setup({ includeConfidential: true });
+    await setup({ profile: "restricted", includeConfidential: true });
     await ctx.json(name, args);
     expect(sent(path)).toBe("all");
   });
 
   it.each(cases)("%s lets an explicit confidentiality argument win", async (name, args, path) => {
-    await setup({ includeConfidential: true });
+    await setup({ profile: "restricted", includeConfidential: true });
     await ctx.json(name, { ...args, confidentiality: "non-confidential" });
     expect(sent(path)).toBe("non-confidential");
   });
 
   it("describes the effective default to the model", async () => {
-    await setup({ includeConfidential: true });
+    await setup({ profile: "restricted", includeConfidential: true });
     const t = (await ctx.client.listTools()).tools.find((x) => x.name === "lever_list_opportunities");
     const props = (t?.inputSchema.properties ?? {}) as Record<string, { description?: string }>;
     const prop = props.confidentiality;
     expect(prop.description).toMatch(/Default 'all'/);
+  });
+});
+
+describe("setups (LEVER_PROFILE)", () => {
+  const confTools: [string, Record<string, unknown>, string][] = [
+    ["lever_list_opportunities", {}, "/opportunities"],
+    ["lever_list_postings", {}, "/postings"],
+    ["lever_list_requisitions", {}, "/requisitions"],
+    ["lever_pipeline_summary", {}, "/opportunities"],
+    ["lever_stage_durations", {}, "/opportunities"],
+    ["lever_list_interviews", { start: "2026-01-01", end: "2026-01-31" }, "/opportunities"],
+  ];
+  const sent = (path: string) => lever.calls.find((c) => c.path === path)?.query?.confidentiality;
+
+  describe("standard (the default)", () => {
+    it("never registers the EEO-with-names tool, even if asked to", async () => {
+      await setup({ eeoPiiEnabled: true, includeConfidential: true });
+      const names = (await ctx.client.listTools()).tools.map((t) => t.name);
+      expect(names).toHaveLength(21);
+      expect(names).not.toContain("lever_list_eeo_responses_pii");
+    });
+
+    it.each(confTools)("%s ignores includeConfidential and sends no confidentiality", async (name, args, path) => {
+      await setup({ profile: "standard", includeConfidential: true });
+      await ctx.json(name, args);
+      expect(sent(path)).toBeUndefined();
+    });
+
+    it.each(["all", "confidential"])("rejects confidentiality=%s before calling Lever", async (value) => {
+      await setup({ includeConfidential: true });
+      const r = await ctx.call("lever_list_opportunities", { confidentiality: value });
+      expect(r.isError).toBe(true);
+      expect(ctx.text(r)).toMatch(/standard setup: confidential records are not available/);
+      expect(lever.calls).toHaveLength(0);
+    });
+
+    it("still allows asking for non-confidential explicitly", async () => {
+      await setup();
+      await ctx.json("lever_list_postings", { confidentiality: "non-confidential" });
+      expect(sent("/postings")).toBe("non-confidential");
+    });
+
+    it("tells the model and the user which setup this is", async () => {
+      await setup();
+      const desc = ((await ctx.client.listTools()).tools.find((t) => t.name === "lever_list_opportunities")?.inputSchema.properties ?? {}) as Record<
+        string,
+        { description?: string }
+      >;
+      expect(desc.confidentiality.description).toMatch(/Not available in this setup/);
+      lever.respond = () => ({ data: [{ id: "u1", email: "me@x.com" }] });
+      expect((await ctx.json("lever_whoami", { email: "me@x.com" })).setup).toBe("standard");
+    });
+  });
+
+  describe("restricted", () => {
+    it("registers the EEO-with-names tool only when its switch is on", async () => {
+      await setup({ profile: "restricted" });
+      expect((await ctx.client.listTools()).tools).toHaveLength(21);
+      await ctx.close();
+      await setup({ profile: "restricted", eeoPiiEnabled: true });
+      expect((await ctx.client.listTools()).tools).toHaveLength(22);
+    });
+
+    it("allows confidentiality=all on request", async () => {
+      await setup({ profile: "restricted" });
+      await ctx.json("lever_list_opportunities", { confidentiality: "all" });
+      expect(sent("/opportunities")).toBe("all");
+    });
+
+    it("describes its limits to the model", async () => {
+      await setup({ profile: "restricted", includeConfidential: true, eeoPiiEnabled: true });
+      const text = ctx.client.getInstructions();
+      expect(text).toMatch(/restricted setup.*confidential records are included by default.*EEO data linked to names is available for its approved purpose only/);
+      lever.respond = () => ({ data: [{ id: "u1", email: "me@x.com" }] });
+      expect((await ctx.json("lever_whoami", { email: "me@x.com" })).setup).toBe("restricted");
+    });
+
+    it("plain restricted instructions mention neither sensitive feature", async () => {
+      await setup({ profile: "restricted" });
+      expect(ctx.client.getInstructions()).toMatch(/This is the restricted setup for named recruiting-ops, HR and compliance users\.$/);
+    });
   });
 });

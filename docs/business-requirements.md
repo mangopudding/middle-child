@@ -4,7 +4,7 @@
 |---|---|
 | **Document** | Business Requirements (BRD) |
 | **Product** | `lever-mcp-server`: a read-only MCP server for the Lever ATS |
-| **Version** | 0.4 (matches server version 0.4.0) |
+| **Version** | 0.5 (matches server version 0.5.0) |
 | **Status** | Draft for review |
 | **Related** | [Technical Requirements](technical-requirements.md) · [Architecture](architecture.md) · [End-user guide](lever-user-guide.html) |
 
@@ -105,6 +105,7 @@ Priorities use MoSCoW: **M**ust, **S**hould, **C**ould.
 | BR-20 | Pipeline counts, time-in-stage and cross-candidate interview questions should return exact figures quickly, without the model counting hundreds of records. | S |
 | BR-21 | Notes marked secret in Lever must not be shown unless the user specifically asks for them. | M |
 | BR-22 | Organizations should be able to keep a local record of which tools were called through the assistant, without storing candidate personal data. | S |
+| BR-24 | Confidential records and EEO data linked to names must be available only to named recruiting-ops, HR and compliance users, never to everyone, and this must hold even if a standard installation is misconfigured. | M |
 | BR-23 | When the assistant needs to know who the user is, it should ask them once for their Lever email and role (recruiter, hiring manager or HR) instead of requiring an administrator to configure it. | S |
 
 ## 8. Success measures
@@ -172,7 +173,11 @@ Decided 2026-11-30 by the product owner:
 | 3 | Audit add-on? | **Licensed.** | The current key returns 403 on `/audit_events`; the new key needs the audit events permission. |
 | 4 | EEO data linked to names? | **The Lever admin will enable it.** | Turning on `LEVER_ENABLE_EEO_PII` remains a deliberate step after the admin confirms the approved purpose (BR-12). |
 
-Still open:
+| 6 | Rollout? | **Everyone** (recruiters and hiring managers), decided 2026-12-01. | Broad rollout makes question 5 and the EEO setting decisive: every installation sees whatever its key and settings allow. |
 
-5. Who may use an installation whose key can see confidential records?
-6. Should the assistant be rolled out to all hiring managers, or to recruiters first?
+Key status (2026-12-01): a replacement key is saved. Confidential access and EEO-with-names endpoints work
+(HTTP 200). The audit events permission is still missing (HTTP 403).
+
+| 5 | Who may see confidential records and EEO data linked to names? | **Two setups**, decided 2026-12-01: a **standard** setup for everyone (key without confidential access; neither feature available, enforced in code) and a **restricted** setup for named recruiting-ops, HR and compliance users (confidential-access key; both features available). | The Lever admin issues a second, standard key without confidential access. The list of restricted users is to be maintained by recruiting operations. |
+
+No open questions remain from this section.
