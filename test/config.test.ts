@@ -6,6 +6,8 @@ import {
   DEFAULT_MAX_OUTPUT_CHARS,
   loadConfig,
   RESTRICTED_KEYCHAIN_SERVICE,
+  cleanEnv,
+  isPlaceholder,
 } from "../src/config.js";
 import { systemTimeZone } from "../src/dates.js";
 
@@ -92,5 +94,30 @@ describe("loadConfig", () => {
     expect(loadConfig({}).keychainService).toBe(DEFAULT_KEYCHAIN_SERVICE);
     expect(loadConfig({ LEVER_PROFILE: "restricted" }).keychainService).toBe(RESTRICTED_KEYCHAIN_SERVICE);
     expect(loadConfig({ LEVER_PROFILE: "restricted", LEVER_KEYCHAIN_SERVICE: "x" }).keychainService).toBe("x");
+  });
+});
+
+describe("extension placeholders", () => {
+  it("recognises unfilled ${...} placeholders", () => {
+    expect(isPlaceholder("${user_config.user_email}")).toBe(true);
+    expect(isPlaceholder(" ${user_config.x} ")).toBe(true);
+    expect(isPlaceholder("me@x.com")).toBe(false);
+    expect(isPlaceholder("${a} and ${b}")).toBe(false);
+    expect(isPlaceholder(undefined)).toBe(false);
+  });
+  it("cleanEnv drops blank and placeholder values", () => {
+    expect(cleanEnv({ A: "1", B: "", C: "  ", D: "${user_config.d}", E: undefined })).toEqual({ A: "1" });
+  });
+  it("treats unfilled optional extension settings as unset", () => {
+    const c = loadConfig({
+      LEVER_PROFILE: "restricted",
+      LEVER_USER_EMAIL: "${user_config.user_email}",
+      LEVER_TIMEZONE: "${user_config.time_zone}",
+      LEVER_INCLUDE_CONFIDENTIAL: "${user_config.include_confidential}",
+    });
+    expect(c).toMatchObject({ profile: "restricted", userEmail: undefined, timeZone: systemTimeZone(), includeConfidential: false });
+  });
+  it("an unfilled profile placeholder falls back to standard", () => {
+    expect(loadConfig({ LEVER_PROFILE: "${user_config.profile}" }).profile).toBe("standard");
   });
 });

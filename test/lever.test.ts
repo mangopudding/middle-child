@@ -71,6 +71,10 @@ describe("resolveApiKey", () => {
     await expect(resolveApiKey({ env: { LEVER_API_KEY: "  k1  " }, platform: "darwin", execFile: exec })).resolves.toBe("k1");
     expect(exec).not.toHaveBeenCalled();
   });
+  it("ignores an unfilled extension placeholder and falls back to the Keychain", async () => {
+    const exec = vi.fn(async () => ({ stdout: "k3" }));
+    await expect(resolveApiKey({ env: { LEVER_API_KEY: "${user_config.lever_api_key}" }, platform: "darwin", execFile: exec })).resolves.toBe("k3");
+  });
   it("reads the macOS Keychain item when no env var is set", async () => {
     const exec = vi.fn(async () => ({ stdout: "k2\n" }));
     await expect(resolveApiKey({ env: {}, platform: "darwin", keychainService: "svc", execFile: exec })).resolves.toBe("k2");

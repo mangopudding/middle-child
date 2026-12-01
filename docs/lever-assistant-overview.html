@@ -178,10 +178,10 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85
 <main id="top">
   <div class="wrap intro">
     <div>
-      <p class="eyebrow">Read-only Lever connector for Claude · server 0.5.0</p>
+      <p class="eyebrow">Read-only Lever connector for Claude · server 0.6.0</p>
       <h1>Ask Lever questions in plain English.</h1>
       <p class="lede">The Lever assistant lets Claude look up candidates, jobs, interviews, feedback and offers in Lever, and work out pipeline counts and time in stage, from a single question. It runs on your Mac and only ever reads from Lever.</p>
-      <div class="pills"><span class="pill">Read-only by design</span><span class="pill">Runs on your Mac</span><span class="pill">Two setups for sensitive data</span></div>
+      <div class="pills"><span class="pill">Read-only by design</span><span class="pill">One-click Claude Desktop extension</span><span class="pill">Two setups for sensitive data</span></div>
       <div class="stats">
         <div><b>21</b><span>Lever tools</span></div>
         <div><b>5</b><span>ready-made workflows</span></div>
@@ -266,14 +266,14 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85
       <div class="head">
         <p class="eyebrow">For IT and Security</p>
         <h2>What administrators need to do</h2>
-        <p>Setup takes one Lever key per setup and a short install on each Mac. The administrator guide has every command.</p>
+        <p>Setup takes one Lever key per setup and a one-click Claude Desktop extension for each person. The administrator guide has every step.</p>
       </div>
       <ol class="steps">
         <li><span class="who">Recruiting ops + HR</span><h3>Agree who is restricted</h3><p>Name the few people who need confidential records or EEO answers linked to names. Never hiring managers.</p></li>
         <li><span class="who">Lever Super Admin</span><h3>Create two API keys</h3><p>Both read-only. Only the restricted key gets confidential access, EEO with names and audit events.</p></li>
-        <li><span class="who">IT</span><h3>Install on each Mac</h3><p>Copy the assistant to a folder users can't edit, then build it once with Node.js.</p></li>
-        <li><span class="who">IT</span><h3>Save the key</h3><p>In the user's session, run <code>npm run save-key</code> (or <code>save-key:restricted</code>) and paste the key into the dialog.</p></li>
-        <li><span class="who">IT</span><h3>Connect the Claude app</h3><p>Add the assistant to Claude Desktop or Claude Code with <code>LEVER_PROFILE</code> set to the person's setup.</p></li>
+        <li><span class="who">IT</span><h3>Build the two extensions</h3><p>Run <code>npm run build:extension</code> to make one installer file for the standard setup and one for the restricted setup.</p></li>
+        <li><span class="who">IT</span><h3>Install for each person</h3><p>Give each person the right file. They double-click it, and Claude Desktop asks for the API key and stores it securely.</p></li>
+        <li><span class="who">IT</span><h3>Claude Code users</h3><p>Install manually instead: build once, save the key with <code>npm run save-key</code> and register the server with <code>LEVER_PROFILE</code>.</p></li>
         <li><span class="who">IT</span><h3>Verify</h3><p>Ask “Which Lever setup am I using?” and a test question. Standard users should be refused confidential records.</p></li>
         <li><span class="who">IT + Security</span><h3>Operate</h3><p>Update, rotate keys on a schedule, offboard by deleting the Keychain item, and revoke a key in Lever to stop everything at once.</p></li>
       </ol>
@@ -292,7 +292,7 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85
       </div>
       <div class="limits">
         <div class="card"><h3>Never changes Lever</h3><ul><li>No moving, archiving or hiring candidates</li><li>No emails, scheduling or offers</li><li>No edits to notes, tags, jobs or requisitions</li></ul><p>It can draft messages; a person sends them.</p></div>
-        <div class="card"><h3>Keeps data where it is</h3><ul><li>Stores no candidate data on the Mac</li><li>Key kept in the macOS Keychain, never shown</li><li>Optional audit log keeps Lever ids only</li></ul></div>
+        <div class="card"><h3>Keeps data where it is</h3><ul><li>Stores no candidate data on the Mac</li><li>Key stored securely by Claude Desktop or the macOS Keychain, never shown</li><li>Optional audit log keeps Lever ids only</li></ul></div>
         <div class="card"><h3>Know its edges</h3><ul><li>Typing an email identifies you; it doesn't sign you in</li><li>Everyone in a setup shares one key</li><li>Numbers are for quick answers; use Lever's reports for official figures</li></ul></div>
       </div>
     </div>
@@ -370,7 +370,7 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85
 </main>
 
 <footer>
-  <div class="wrap">Lever Assistant, server 0.5.0. Built from the lever-mcp-server repository (docs/overview.template.html). Example answers on this page use illustrative numbers.</div>
+  <div class="wrap">Lever Assistant, server 0.6.0. Built from the lever-mcp-server repository (docs/overview.template.html). Example answers on this page use illustrative numbers.</div>
 </footer>
 <div class="toast" id="toast" role="status" hidden></div>
 

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | Technical design / architecture |
-| **Version** | 0.5 (server 0.5.0) |
+| **Version** | 0.6 (server 0.6.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Technical Requirements](technical-requirements.md) |
 
 ## 1. Overview
@@ -257,6 +257,17 @@ EEO answers or confidential searches. A shared key with confidential access igno
 confidentiality, so the protection cannot rely on the key alone. Enforcing the limit in the server keeps a
 standard installation safe even if someone loads the restricted key or flips a setting, and the safe setup is
 what you get by default.
+
+### ADR-14: Ship as Claude Desktop extensions, one per setup
+
+**Decision.** Package the server as two MCPB extensions. Each contains the compiled server and its
+production dependencies, fixes `LEVER_PROFILE`, and asks for the API key as a sensitive setting that Claude
+Desktop stores and passes as `LEVER_API_KEY`. The manual install stays for Claude Code users.
+
+**Why.** Recruiters and hiring managers can't install Node.js packages or use a terminal. Claude Desktop runs
+Node extensions with its own Node.js, so a double-click is enough. Fixing the setup inside each file keeps
+"restricted" out of reach of anyone who only has the standard file, and the code-level limits still apply if
+the wrong key is entered.
 
 ## 6. Data handling
 

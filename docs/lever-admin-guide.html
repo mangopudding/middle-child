@@ -114,19 +114,19 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85
       Lever Assistant
     </a>
     <span class="badge">Administrator guide</span>
-    <span class="ver">server 0.5.0</span>
+    <span class="ver">server 0.6.0</span>
   </div>
 </header>
 
 <div class="wrap layout" id="top">
   <nav class="toc" aria-label="Sections">
     <p>Sections</p>
-    <ol><li><a href="#1-at-a-glance">1. At a glance</a></li><li><a href="#2-roles-and-responsibilities">2. Roles and responsibilities</a></li><li><a href="#3-before-you-start">3. Before you start</a></li><li><a href="#4-decide-who-gets-which-setup">4. Decide who gets which setup</a></li><li><a href="#5-create-the-lever-api-keys">5. Create the Lever API keys</a></li><li><a href="#6-install-on-a-mac">6. Install on a Mac</a></li><li><a href="#7-save-the-key-on-each-mac">7. Save the key on each Mac</a></li><li><a href="#8-connect-the-claude-app">8. Connect the Claude app</a></li><li><a href="#9-verify-each-user">9. Verify each user</a></li><li><a href="#10-configuration-reference">10. Configuration reference</a></li><li><a href="#11-security-model">11. Security model</a></li><li><a href="#12-audit-logging">12. Audit logging</a></li><li><a href="#13-operations">13. Operations</a></li><li><a href="#14-troubleshooting">14. Troubleshooting</a></li><li><a href="#15-known-limitations">15. Known limitations</a></li></ol>
+    <ol><li><a href="#1-at-a-glance">1. At a glance</a></li><li><a href="#2-roles-and-responsibilities">2. Roles and responsibilities</a></li><li><a href="#3-before-you-start">3. Before you start</a></li><li><a href="#4-decide-who-gets-which-setup">4. Decide who gets which setup</a></li><li><a href="#5-create-the-lever-api-keys">5. Create the Lever API keys</a></li><li><a href="#6-install-on-a-mac">6. Install on a Mac</a></li><li><a href="#7-save-the-key-on-each-mac-manual-install">7. Save the key on each Mac (manual install)</a></li><li><a href="#8-connect-the-claude-app-manual-install">8. Connect the Claude app (manual install)</a></li><li><a href="#9-verify-each-user">9. Verify each user</a></li><li><a href="#10-configuration-reference">10. Configuration reference</a></li><li><a href="#11-security-model">11. Security model</a></li><li><a href="#12-audit-logging">12. Audit logging</a></li><li><a href="#13-operations">13. Operations</a></li><li><a href="#14-troubleshooting">14. Troubleshooting</a></li><li><a href="#15-known-limitations">15. Known limitations</a></li></ol>
   </nav>
   <main class="doc" id="doc">
 <h1>Lever Assistant Administrator Guide</h1>
 <p>For IT and Security teams who install, configure and operate the Lever assistant for recruiters and hiring
-managers. Covers server version <strong>0.5.0</strong>.</p>
+managers. Covers server version <strong>0.6.0</strong>.</p>
 <p>Related: <a href="lever-user-guide.html">End-user guide</a> · <a href="business-requirements.md">Business requirements</a> ·
 <a href="technical-requirements.md">Technical requirements</a> · <a href="architecture.md">Architecture</a></p>
 <h2 id="1-at-a-glance">1. At a glance</h2>
@@ -326,6 +326,87 @@ secure sharing.</li>
 <li>Record who created each key and when, for rotation (section 13).</li>
 </ul>
 <h2 id="6-install-on-a-mac">6. Install on a Mac</h2>
+<p>There are two ways to install. Use the <strong>Claude Desktop extension</strong> for recruiters, hiring managers and HR.
+Use the <strong>manual install</strong> for Claude Code users, or if you can&#39;t use extensions.</p>
+<h3 id="recommended-the-claude-desktop-extension">Recommended: the Claude Desktop extension</h3>
+<p>The extension is a single file that installs with a double-click. It includes everything the assistant needs,
+including Node.js support from Claude Desktop itself, so nothing else has to be installed on the Mac. Claude
+Desktop asks for the API key during installation and stores it securely, so sections 7 and 8 don&#39;t apply.</p>
+<p><strong>Build the two files</strong> (once per release, on an administrator&#39;s machine with this repository):</p>
+<div class="code"><pre><code class="language-bash">npm ci
+npm run build:extension</code></pre></div>
+<p>This creates two files in <code>build/extensions/</code>:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Give it to</th>
+<th>Setup</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>lever-assistant-&lt;version&gt;.mcpb</code></td>
+<td>Everyone</td>
+<td>Standard, fixed in the file</td>
+</tr>
+<tr>
+<td><code>lever-assistant-restricted-&lt;version&gt;.mcpb</code></td>
+<td>Named restricted users only</td>
+<td>Restricted, fixed in the file</td>
+</tr>
+</tbody></table></div>
+<p>The setup is fixed inside each file, so a person can&#39;t switch themselves to restricted from the settings
+screen. Keep the restricted file, like the restricted key, to the approved list.</p>
+<p><strong>Install for each user:</strong></p>
+<ol>
+<li>Send the user the right <code>.mcpb</code> file through your normal software distribution, not by email to a group.</li>
+<li>The user double-clicks it (or drags it onto Claude Desktop) and clicks <strong>Install</strong>.</li>
+<li>Claude Desktop asks for the settings below. IT enters the key during installation on the user&#39;s Mac, so the
+key is never sent to the user.</li>
+</ol>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Both extensions</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Lever API key</td>
+<td>Required</td>
+<td>The standard or restricted key. Stored securely by Claude Desktop; never shown again</td>
+</tr>
+<tr>
+<td>Your Lever email</td>
+<td>Optional</td>
+<td>Skips the &quot;who are you?&quot; question</td>
+</tr>
+<tr>
+<td>Time zone</td>
+<td>Optional</td>
+<td>For example <code>America/New_York</code>; blank uses the Mac&#39;s zone</td>
+</tr>
+<tr>
+<td>Include confidential records</td>
+<td>Restricted only</td>
+<td>On by default</td>
+</tr>
+<tr>
+<td>EEO answers linked to names</td>
+<td>Restricted only</td>
+<td>Off by default; turn on only after HR / Compliance approval</td>
+</tr>
+</tbody></table></div>
+<ol start="4">
+<li>Verify as in section 9.</li>
+</ol>
+<p><strong>Update:</strong> build the new version and install the new file over the old one. <strong>Change the key:</strong> open
+Claude Desktop <strong>Settings → Extensions</strong>, choose the Lever extension and update the key. <strong>Remove:</strong> uninstall
+the extension from the same screen.</p>
+<p>The files are not code-signed yet, so Claude Desktop warns that the extension is unsigned. To remove the
+warning, sign them with your organization&#39;s code-signing certificate using <code>npx mcpb sign</code>.</p>
+<h3 id="manual-install-claude-code-or-without-the-extension">Manual install (Claude Code, or without the extension)</h3>
 <p>Install to a location users cannot edit, so the standard setup&#39;s protections in the code stay intact.</p>
 <div class="code"><pre><code class="language-bash">sudo mkdir -p "/Library/Application Support/LeverAssistant"
 sudo git clone https://github.com/mangopudding/middle-child.git "/Library/Application Support/LeverAssistant/server"
@@ -339,7 +420,8 @@ sudo node scripts/smoke.mjs</code></pre></div>
 <p>Then make the folder read-only for users:</p>
 <div class="code"><pre><code class="language-bash">sudo chown -R root:wheel "/Library/Application Support/LeverAssistant"
 sudo chmod -R go-w "/Library/Application Support/LeverAssistant"</code></pre></div>
-<h2 id="7-save-the-key-on-each-mac">7. Save the key on each Mac</h2>
+<h2 id="7-save-the-key-on-each-mac-manual-install">7. Save the key on each Mac (manual install)</h2>
+<p>Skip this section if you used the extension: Claude Desktop stores the key itself.</p>
 <p>The key goes into the <strong>user&#39;s</strong> login Keychain, so run this in the user&#39;s own session (screen-share, or
 during setup at their desk). It opens a macOS dialog with a hidden field; paste the key and click <strong>Save</strong>.</p>
 <div class="code"><pre><code class="language-bash">cd "/Library/Application Support/LeverAssistant/server"
@@ -352,7 +434,8 @@ Lever check: 200 OK, key works.</code></pre></div>
 command or contains spaces, and it checks the full length was stored.</p>
 <p>Do <strong>not</strong> use <code>security add-generic-password … -w</code> on its own: its prompt silently cuts input at 128
 characters and the key then fails with <code>401 Invalid API key</code>.</p>
-<h2 id="8-connect-the-claude-app">8. Connect the Claude app</h2>
+<h2 id="8-connect-the-claude-app-manual-install">8. Connect the Claude app (manual install)</h2>
+<p>Skip this section if you used the extension.</p>
 <p>Use the <strong>absolute</strong> path to <code>node</code> (from <code>which node</code>). Claude Desktop does not use the shell&#39;s <code>PATH</code>.</p>
 <h3 id="claude-desktop">Claude Desktop</h3>
 <p>Edit <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> for the user and add an entry under
@@ -431,7 +514,7 @@ available in this setup.</li>
 <tr>
 <td><code>LEVER_API_KEY</code></td>
 <td>(unset)</td>
-<td>Key supplied directly instead of the Keychain. Avoid: it is visible to anything that can read the app&#39;s environment.</td>
+<td>Key supplied directly instead of the Keychain. The extension uses this to pass the key Claude Desktop stored. Avoid setting it by hand: it is visible to anything that can read the app&#39;s environment.</td>
 </tr>
 <tr>
 <td><code>LEVER_USER_EMAIL</code></td>
@@ -528,8 +611,9 @@ sudo npm run build</code></pre></div>
 <h3 id="offboard-a-user-or-move-them-to-the-standard-setup">Offboard a user or move them to the standard setup</h3>
 <div class="code"><pre><code class="language-bash">security delete-generic-password -s lever-api-key-restricted   # remove the restricted key
 security delete-generic-password -s lever-api-key              # remove the standard key, if leaving entirely</code></pre></div>
-<p>Then remove or change the <code>lever-readonly</code> entry in their Claude app configuration (section 8). Removing a
-restricted user is also a reason to rotate the restricted key.</p>
+<p>Then remove or change the <code>lever-readonly</code> entry in their Claude app configuration (section 8), or uninstall
+the extension in Claude Desktop <strong>Settings → Extensions</strong>. Removing a restricted user is also a reason to rotate
+the restricted key.</p>
 <h3 id="emergency-stop">Emergency stop</h3>
 <p>Revoke the affected key in Lever. Every Mac using it stops working at once and shows <code>401 Invalid API key</code>.
 Then rotate (above).</p>
@@ -597,8 +681,10 @@ Then rotate (above).</p>
 <ul>
 <li><strong>One key per setup.</strong> Everyone in a setup sees what that key sees; Lever&#39;s per-person permissions don&#39;t apply.</li>
 <li><strong>The key is on every Mac</strong> in that setup, readable by its user. Keep permissions minimal and rotate.</li>
-<li><strong>macOS only</strong> for Keychain storage. Other systems would need <code>LEVER_API_KEY</code>, which is less safe.</li>
-<li><strong>Installation needs Node.js.</strong> A packaged Claude Desktop extension would remove that requirement.</li>
+<li><strong>Manual install is macOS only</strong> for Keychain storage. The extension stores the key through Claude Desktop
+and is built for macOS and Windows, but has only been tested on macOS.</li>
+<li><strong>Manual install needs Node.js</strong>; the extension doesn&#39;t.</li>
+<li><strong>The extension files are unsigned</strong> until you sign them with your code-signing certificate.</li>
 <li><strong>Interview searches</strong> check each candidate&#39;s interviews, so they can take tens of seconds on large accounts.</li>
 <li><strong>The &quot;who are you?&quot; form</strong> depends on the Claude app supporting MCP forms; otherwise Claude asks in chat.</li>
 </ul>

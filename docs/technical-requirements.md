@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | Technical Requirements (TRD) |
-| **Version** | 0.5 (server 0.5.0) |
+| **Version** | 0.6 (server 0.6.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Architecture](architecture.md) |
 
 This document turns the [business requirements](business-requirements.md) (BR-n) into testable technical
@@ -77,6 +77,8 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | FR-40 | `lever_whoami` resolves identity in order: `LEVER_USER_EMAIL`; an `email` argument (given in chat); the identity already known this session; otherwise an MCP form (elicitation) with a required email field (`format: email`) and a required role pick-list (recruiter, hiring manager, HR). Declined, cancelled or invalid answers, or clients without form support, return `identified: false` with instructions to ask in chat. Emails that match no Lever user are not remembered. | `tools.ts` | `tools.test.ts` |
 | FR-42 | With `LEVER_INCLUDE_CONFIDENTIAL` on, every tool with a `confidentiality` filter (opportunities, postings, requisitions, pipeline summary, stage durations, interviews) sends `confidentiality=all` unless the caller passes a value. Off: nothing is sent, so Lever's default (non-confidential) applies. Tool schemas describe the effective default. | `config.ts`, `tools.ts` | `config.test.ts`, `tools.test.ts` |
 | FR-43 | `LEVER_PROFILE` selects the setup: `restricted`, or `standard` for anything else including unset. In `standard`, `LEVER_ENABLE_EEO_PII` and `LEVER_INCLUDE_CONFIDENTIAL` are ignored, `lever_list_eeo_responses_pii` is never registered, a `confidentiality` of `all`/`confidential` is rejected before any request, and no value other than `non-confidential` is ever sent. Server instructions and `lever_whoami` state the setup. | `config.ts`, `tools.ts`, `server.ts` | `config.test.ts`, `tools.test.ts` |
+| FR-44 | Environment values that are blank or an unfilled placeholder (`${…}`, as a Claude Desktop extension leaves for a blank optional setting) are treated as unset, including `LEVER_API_KEY`. | `config.ts`, `lever.ts` | `config.test.ts`, `lever.test.ts` |
+| FR-45 | `npm run build:extension` produces two Claude Desktop extensions (MCPB manifest 0.3): `lever-assistant` (standard) and `lever-assistant-restricted`, each with the compiled server, production dependencies from the lockfile, an icon, a tool list taken from the server, and a fixed `LEVER_PROFILE`. The API key is a required **sensitive** setting passed as `LEVER_API_KEY`. Both manifests pass `mcpb validate`. | `scripts/build-extension.mjs` | Build-time validation; unpacked bundles run and checked in both setups |
 | FR-41 | The answer includes the role and a hint for what "my jobs" means for it (hiring manager → `hiring_manager_id`; recruiter → `owner_id`). `mine=true` on `lever_list_interviews` uses the setting or the session identity, and asks Claude to call `lever_whoami` first otherwise. | `tools.ts` | `tools.test.ts` |
 | FR-29 | On connect, the server sends model instructions describing Lever's data model and reminding it that results contain personal data. | `server.ts` | `tools.test.ts` |
 

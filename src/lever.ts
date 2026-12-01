@@ -20,7 +20,7 @@
  */
 import { execFile as execFileCb } from "node:child_process";
 import { promisify } from "node:util";
-import { DEFAULT_BASE_URL, DEFAULT_KEYCHAIN_SERVICE } from "./config.js";
+import { DEFAULT_BASE_URL, DEFAULT_KEYCHAIN_SERVICE, isPlaceholder } from "./config.js";
 
 /** A single query-string value. Arrays become repeated parameters (`?tag=a&tag=b`). */
 export type QueryValue = string | number | boolean | undefined | null | Array<string | number>;
@@ -121,7 +121,8 @@ export interface KeySourceOptions {
 /**
  * Resolve the Lever API key without ever logging it.
  *
- * Order: the `LEVER_API_KEY` environment variable, then (macOS only) the Keychain item named by
+ * Order: the `LEVER_API_KEY` environment variable (how the Claude Desktop extension supplies the key it
+ * stored for the user), then (macOS only) the Keychain item named by
  * `keychainService`, read with `security find-generic-password -s <service> -w`.
  *
  * @throws Error with setup instructions when no key can be found.
@@ -133,7 +134,8 @@ export async function resolveApiKey(options: KeySourceOptions = {}): Promise<str
   const run: ExecFile = options.execFile ?? promisify(execFileCb);
 
   const fromEnv = env.LEVER_API_KEY?.trim();
-  if (fromEnv) return fromEnv;
+  // A Claude Desktop extension passes the key it stored for the user; an unfilled placeholder is not a key.
+  if (fromEnv && !isPlaceholder(fromEnv)) return fromEnv;
   if (platform !== "darwin") {
     throw new Error("No Lever API key: set LEVER_API_KEY (Keychain lookup is macOS-only).");
   }

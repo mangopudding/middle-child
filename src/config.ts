@@ -29,6 +29,22 @@ export const DEFAULT_MAX_OUTPUT_CHARS = 100_000;
 /** Default cap on one document download, in megabytes. */
 export const DEFAULT_MAX_DOWNLOAD_MB = 25;
 
+/**
+ * True for a value that is really an unfilled placeholder, such as `${user_config.user_email}` left in
+ * place by a Claude Desktop extension when an optional setting is blank. Such values count as unset.
+ */
+export function isPlaceholder(value: string | undefined): boolean {
+  return value !== undefined && /^\$\{[^}]+\}$/.test(value.trim());
+}
+
+/**
+ * Copy of `env` with blank and placeholder-only values removed, so every reader below can treat
+ * "missing", "empty" and "unfilled extension setting" the same way.
+ */
+export function cleanEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined && v.trim() !== "" && !isPlaceholder(v)));
+}
+
 /** Resolved server configuration. */
 export interface ServerConfig {
   /** Env: `LEVER_PROFILE` (`standard` or `restricted`). Anything else, or unset, is `standard`. */
@@ -77,6 +93,7 @@ export interface ServerConfig {
 /**
  * Build the server configuration from environment variables, falling back to safe defaults.
  *
+ * Blank values and unfilled extension placeholders (`${user_config.…}`) count as unset.
  * Invalid values never throw: a non-numeric or non-positive number falls back to its default, an
  * unknown time zone falls back to the machine's zone, an unknown profile is `standard`, and anything
  * other than an explicit truthy word, in the restricted setup, leaves the EEO PII tool and
@@ -84,7 +101,8 @@ export interface ServerConfig {
  *
  * @param env - Environment to read; defaults to `process.env`.
  */
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
+export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): ServerConfig {
+  const env = cleanEnv(rawEnv);
   const positive = (raw: string | undefined, fallback: number) => {
     const n = Number(raw);
     return raw !== undefined && raw.trim() !== "" && Number.isFinite(n) && n > 0 ? n : fallback;

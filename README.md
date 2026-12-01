@@ -47,6 +47,20 @@ input to 128 characters (Lever keys can be ~645), which gives a `401 Invalid API
 
 The key is sent as HTTP Basic auth (key as username, blank password). It is never logged.
 
+## Claude Desktop extension
+
+For recruiters, hiring managers and HR, install the assistant as a Claude Desktop extension instead of the
+manual steps below. Build both setups' installer files:
+
+```bash
+npm run build:extension   # → build/extensions/lever-assistant-<version>.mcpb and lever-assistant-restricted-<version>.mcpb
+```
+
+Each file installs with a double-click. Claude Desktop asks for the Lever API key, stores it securely and
+passes it to the server as `LEVER_API_KEY`. The setup is fixed inside each file. See the
+[administrator guide](docs/admin-guide.md), section 6. The files are unsigned until signed with
+`npx mcpb sign`.
+
 ## Build & run
 
 ```bash
@@ -81,7 +95,8 @@ node scripts/live-test.mjs # every tool against the real Lever account; prints s
 | `src/format.ts` | Date conversion, result and error formatting |
 | `src/documents.ts` | PDF/DOCX/HTML/text extraction |
 | `test/` | Unit tests and fictional fixtures |
-| `scripts/` | `save-key.sh`, smoke and live tests, docs build |
+| `scripts/` | `save-key.sh`, smoke and live tests, docs build, `build-extension.mjs` |
+| `extension/` | Extension icon |
 
 `.mcp.json` registers it for Claude Code when opened in this folder. For Claude Desktop or other
 clients, point them at `node /Users/simon/Documents/project-mcp-server-for-lever/dist/index.js`.
