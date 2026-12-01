@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { LeverApiError } from "../src/lever.js";
 import { SERVER_INSTRUCTIONS, SERVER_NAME } from "../src/server.js";
+import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import type { ToolOptions } from "../src/tools.js";
 import { connect, StubLever } from "./helpers.js";
 
@@ -361,21 +362,142 @@ describe("fields", () => {
 });
 
 describe("lever_whoami", () => {
-  it("explains when no user email is configured", async () => {
-    await setup();
-    const r = await ctx.json("lever_whoami");
-    expect(r).toMatchObject({ configured: false });
-    expect(lever.calls).toHaveLength(0);
-  });
-  it("returns the configured user's key fields", async () => {
+  const ME = { id: "u1", name: "Me", email: "me@x.com", accessRole: "admin", photo: "p", linkedContactIds: [] };
+  const usersOnly = (users: Record<string, unknown>[]) => (c: { path: string; query?: Record<string, unknown> }) =>
+    c.path === "/users" ? { data: users.filter((u) => u.email === c.query?.email) } : { data: [], hasNext: false };
+
+  it("uses the LEVER_USER_EMAIL setting without asking", async () => {
     await setup({ userEmail: "me@x.com" });
-    lever.respond = () => ({ data: [{ id: "u1", name: "Me", email: "me@x.com", accessRole: "admin", photo: "p", linkedContactIds: [] }] });
-    expect(await ctx.json("lever_whoami")).toEqual({ configured: true, user: { id: "u1", name: "Me", email: "me@x.com", accessRole: "admin" } });
+    lever.respond = usersOnly([ME]);
+    const r = await ctx.json("lever_whoami");
+    expect(r).toMatchObject({
+      identified: true,
+      source: "setting",
+      role: null,
+      user: { id: "u1", name: "Me", email: "me@x.com", accessRole: "admin" },
+    });
+    expect(r.user.photo).toBeUndefined();
     expect(lever.only()).toMatchObject({ path: "/users", query: { email: "me@x.com", limit: 1 } });
   });
-  it("says when the email matches no user", async () => {
-    await setup({ userEmail: "ghost@x.com" });
-    expect(await ctx.json("lever_whoami")).toMatchObject({ configured: true, user: null });
+
+  it("without a setting or form support, tells Claude to ask in chat", async () => {
+    await setup();
+    const r = await ctx.json("lever_whoami");
+    expect(r.identified).toBe(false);
+    expect(r.note).toMatch(/Ask them for their Lever email.*role/);
+    expect(lever.calls).toHaveLength(0);
+  });
+
+  it("accepts an email and role given in chat, then remembers them for the session", async () => {
+    await setup();
+    lever.respond = usersOnly([ME]);
+    const first = await ctx.json("lever_whoami", { email: "me@x.com", role: "recruiter" });
+    expect(first).toMatchObject({ identified: true, source: "provided", role: "Recruiter" });
+    expect(first.hint).toMatch(/owner_id = user\.id/);
+    const again = await ctx.json("lever_whoami");
+    expect(again).toMatchObject({ identified: true, source: "provided", user: { id: "u1" } });
+    expect(lever.calls).toHaveLength(1);
+  });
+
+  it("updates the role without another lookup", async () => {
+    await setup();
+    lever.respond = usersOnly([ME]);
+    await ctx.json("lever_whoami", { email: "me@x.com" });
+    const r = await ctx.json("lever_whoami", { role: "hiring_manager" });
+    expect(r.role).toBe("Hiring manager");
+    expect(r.hint).toMatch(/hiring_manager_id = user\.id/);
+    const same = await ctx.json("lever_whoami", { email: "ME@x.com", role: "hr" });
+    expect(same.role).toBe("HR / People team");
+    expect(lever.calls).toHaveLength(1);
+  });
+
+  it("rejects text that is not an email", async () => {
+    await setup();
+    const r = await ctx.call("lever_whoami", { email: "simon" });
+    expect(r.isError).toBe(true);
+    expect(lever.calls).toHaveLength(0);
+  });
+
+  it("does not remember an email that matches no Lever user", async () => {
+    await setup();
+    lever.respond = usersOnly([]);
+    expect(await ctx.json("lever_whoami", { email: "ghost@x.com" })).toMatchObject({ identified: false });
+    expect((await ctx.json("lever_whoami")).identified).toBe(false);
+  });
+
+  describe("with a client that can show forms", () => {
+    async function setupWithForm(answer: ElicitResult) {
+      const asked: ElicitRequest["params"][] = [];
+      lever = new StubLever();
+      lever.respond = usersOnly([ME]);
+      ctx = await connect(lever, { timeZone: "UTC" }, (req) => {
+        asked.push(req);
+        return answer;
+      });
+      return asked;
+    }
+
+    it("asks once with an email field and a role pick-list, then remembers the answer", async () => {
+      const asked = await setupWithForm({ action: "accept", content: { email: "me@x.com", role: "hiring_manager" } });
+      const r = await ctx.json("lever_whoami");
+      expect(r).toMatchObject({ identified: true, source: "form", role: "Hiring manager", user: { id: "u1" } });
+      expect(asked).toHaveLength(1);
+      const schema = (asked[0] as { requestedSchema: { properties: Record<string, { format?: string; oneOf?: { const: string }[] }>; required: string[] } })
+        .requestedSchema;
+      expect(schema.required).toEqual(["email", "role"]);
+      expect(schema.properties.email.format).toBe("email");
+      expect(schema.properties.role.oneOf?.map((o) => o.const)).toEqual(["recruiter", "hiring_manager", "hr"]);
+      expect(asked[0].message).toMatch(/Who are you in Lever/);
+
+      await ctx.json("lever_whoami");
+      expect(asked).toHaveLength(1);
+    });
+
+    it("does not ask when the setting is present", async () => {
+      const asked: unknown[] = [];
+      lever = new StubLever();
+      lever.respond = usersOnly([ME]);
+      ctx = await connect(lever, { userEmail: "me@x.com" }, (req) => {
+        asked.push(req);
+        return { action: "cancel" };
+      });
+      expect((await ctx.json("lever_whoami")).source).toBe("setting");
+      expect(asked).toHaveLength(0);
+    });
+
+    it.each<[string, ElicitResult]>([
+      ["declined", { action: "decline" }],
+      ["cancelled", { action: "cancel" }],
+      ["answered with a non-email", { action: "accept", content: { email: "nope", role: "hr" } }],
+    ])("falls back to asking in chat when the form is %s", async (_label, answer) => {
+      await setupWithForm(answer);
+      const r = await ctx.json("lever_whoami");
+      expect(r.identified).toBe(false);
+      expect(lever.calls).toHaveLength(0);
+    });
+
+    it("treats an answer outside the role list as unanswered (the SDK validates it)", async () => {
+      await setupWithForm({ action: "accept", content: { email: "me@x.com", role: "ceo" } });
+      expect((await ctx.json("lever_whoami")).identified).toBe(false);
+    });
+  });
+
+  it("mine=true uses the session identity once known", async () => {
+    await setup();
+    lever.respond = (c) =>
+      c.path === "/users"
+        ? { data: [ME] }
+        : c.path === "/opportunities"
+          ? { data: [{ id: "o1", name: "Ann" }], hasNext: false }
+          : c.path === "/opportunities/o1/interviews"
+            ? { data: [{ id: "i1", date: Date.UTC(2026, 0, 15, 17), interviewers: [{ email: "me@x.com" }] }, { id: "i2", date: Date.UTC(2026, 0, 15, 18), interviewers: [{ email: "o@x.com" }] }] }
+            : { data: [] };
+    const before = await ctx.call("lever_list_interviews", { start: "2026-01-15", end: "2026-01-15", mine: true });
+    expect(before.isError).toBe(true);
+    expect(ctx.text(before)).toMatch(/call lever_whoami first/);
+    await ctx.json("lever_whoami", { email: "me@x.com" });
+    const r = await ctx.json("lever_list_interviews", { start: "2026-01-15", end: "2026-01-15", mine: true });
+    expect(r.interviews.map((i: { id: string }) => i.id)).toEqual(["i1"]);
   });
 });
 
@@ -549,11 +671,11 @@ describe("summary tools", () => {
       expect(r.interviews.map((i: { id: string }) => i.id)).toEqual(["i4", "i1"]);
     });
 
-    it("mine=true without a configured email is an error", async () => {
+    it("mine=true without a known user is an error", async () => {
       await setup();
       const r = await ctx.call("lever_list_interviews", { start: "2026-01-01", end: "2026-01-31", mine: true });
       expect(r.isError).toBe(true);
-      expect(ctx.text(r)).toMatch(/LEVER_USER_EMAIL/);
+      expect(ctx.text(r)).toMatch(/lever_whoami/);
     });
 
     it("include_archived scans archived candidates too", async () => {

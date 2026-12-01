@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | Technical design / architecture |
-| **Version** | 0.2 (server 0.2.0) |
+| **Version** | 0.3 (server 0.3.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Technical Requirements](technical-requirements.md) |
 
 ## 1. Overview
@@ -228,11 +228,24 @@ argument names and `ids` only id-shaped values of `*_id` arguments.
 **Why.** One shared key means Lever's audit log cannot attribute assistant use. A log that stored
 emails or search text would itself become a store of candidate personal data to protect.
 
+### ADR-12: Ask the user who they are, once, with an MCP form
+
+**Decision.** `lever_whoami` identifies the user from `LEVER_USER_EMAIL`, an email given in chat, the
+session, or an MCP elicitation form (email + role). The answer is verified against `GET /users?email=` and
+held in memory for the process lifetime. Clients without form support fall back to Claude asking in chat.
+
+**Why.** Lever API keys are account-level and Lever has no "current user" endpoint (verified: `/v1/me`,
+`/v1/users/me` and similar return 404), so identity must come from the person. Asking at the moment it's
+needed avoids per-user configuration and keeps the email out of the repository. The role sets defaults
+("my jobs" = hiring manager vs owner). Identity is deliberately not treated as authentication: anyone
+could type any email, and the shared key's access is unchanged.
+
 ## 6. Data handling
 
 - **At rest.** None by default. No cache, no temporary files, no logs of request or response bodies. The
   optional audit log holds tool names and Lever ids only.
-- **In memory.** The API key, for the process lifetime. Response bodies only for one tool call.
+- **In memory.** The API key and, once given, the user's email and role, for the process lifetime.
+  Response bodies only for one tool call.
 - **In transit.** HTTPS to Lever. Results go to the MCP client and from there to the model.
 - **Logging.** One startup line to stderr. stdout is reserved for MCP traffic.
 - **Untrusted input.** Candidate-supplied text (resumes, form answers) can contain instructions aimed at

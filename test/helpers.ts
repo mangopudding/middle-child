@@ -1,7 +1,7 @@
 /** Shared test doubles: a recording Lever stub, a scripted fetch, and an in-memory MCP client. */
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { ElicitRequestSchema, type CallToolResult, type ElicitRequest, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DownloadedFile, LeverReader, ListPage, Query } from "../src/lever.js";
 import { createServer } from "../src/server.js";
 import type { ToolOptions } from "../src/tools.js";
@@ -42,11 +42,21 @@ export class StubLever implements LeverReader {
   }
 }
 
-/** Connect an MCP client to a fresh server over an in-memory transport. */
-export async function connect(lever: LeverReader, options: ToolOptions = {}) {
+/**
+ * Connect an MCP client to a fresh server over an in-memory transport.
+ *
+ * @param elicit - When given, the client advertises form support (elicitation) and answers each
+ *   form with this function, as a person filling it in would.
+ */
+export async function connect(
+  lever: LeverReader,
+  options: ToolOptions = {},
+  elicit?: (req: ElicitRequest["params"]) => ElicitResult | Promise<ElicitResult>,
+) {
   const server = createServer(lever, options);
   const [clientT, serverT] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "test", version: "0" });
+  const client = new Client({ name: "test", version: "0" }, elicit ? { capabilities: { elicitation: {} } } : undefined);
+  if (elicit) client.setRequestHandler(ElicitRequestSchema, async (req) => elicit(req.params));
   await Promise.all([server.connect(serverT), client.connect(clientT)]);
   const call = async (name: string, args: Record<string, unknown> = {}) =>
     (await client.callTool({ name, arguments: args })) as CallToolResult;

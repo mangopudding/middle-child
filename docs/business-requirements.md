@@ -4,7 +4,7 @@
 |---|---|
 | **Document** | Business Requirements (BRD) |
 | **Product** | `lever-mcp-server`: a read-only MCP server for the Lever ATS |
-| **Version** | 0.2 (matches server version 0.2.0) |
+| **Version** | 0.3 (matches server version 0.3.0) |
 | **Status** | Draft for review |
 | **Related** | [Technical Requirements](technical-requirements.md) · [Architecture](architecture.md) · [End-user guide](lever-user-guide.html) |
 
@@ -101,6 +101,7 @@ Priorities use MoSCoW: **M**ust, **S**hould, **C**ould.
 | BR-20 | Pipeline counts, time-in-stage and cross-candidate interview questions should return exact figures quickly, without the model counting hundreds of records. | S |
 | BR-21 | Notes marked secret in Lever must not be shown unless the user specifically asks for them. | M |
 | BR-22 | Organizations should be able to keep a local record of which tools were called through the assistant, without storing candidate personal data. | S |
+| BR-23 | When the assistant needs to know who the user is, it should ask them once for their Lever email and role (recruiter, hiring manager or HR) instead of requiring an administrator to configure it. | S |
 
 ## 8. Success measures
 

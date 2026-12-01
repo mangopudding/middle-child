@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | Technical Requirements (TRD) |
-| **Version** | 0.2 (server 0.2.0) |
+| **Version** | 0.3 (server 0.3.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Architecture](architecture.md) |
 
 This document turns the [business requirements](business-requirements.md) (BR-n) into testable technical
@@ -48,7 +48,7 @@ The server exposes 21 tools, plus 1 more when the EEO-with-names switch is on, a
 | FR-16 | `lever_list_audit_events` | `GET /audit_events` | BR-10 |
 | FR-17 | `lever_list_eeo_responses` | `GET /eeo/responses` (anonymous) | BR-11 |
 | FR-18 | `lever_list_eeo_responses_pii` | `GET /eeo/responses/pii`, **registered only when enabled** | BR-12 |
-| FR-30 | `lever_whoami` | `GET /users?email=` with the configured `LEVER_USER_EMAIL` | BR-19 |
+| FR-30 | `lever_whoami` | `GET /users?email=` with the email from the setting, chat, or a form | BR-19, BR-23 |
 | FR-31 | `lever_pipeline_summary` | `GET /stages`, `GET /opportunities?expand=applications` (paged), `GET /postings/:id` for titles; counted server-side | BR-3, BR-20 |
 | FR-32 | `lever_stage_durations` | `GET /stages`, `GET /opportunities` (paged); durations from `stageChanges` | BR-20 |
 | FR-33 | `lever_list_interviews` | `GET /opportunities` then `GET /opportunities/:id/interviews` per candidate, filtered by date and interviewer | BR-4, BR-19, BR-20 |
@@ -74,6 +74,8 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | FR-37 | Notes marked `secret` are left out (list) or redacted (single) unless `include_secret_notes` is true; lists report `secretNotesHidden`. | `tools.ts` | `tools.test.ts` |
 | FR-38 | Summary tools scan at most `max_opportunities` records (default 1000; interviews 150) and report `scanned` and `capped`. | `tools.ts`, `insights.ts` | `insights.test.ts`, `tools.test.ts` |
 | FR-39 | Prompts `monday_briefing`, `interview_prep`, `candidate_debrief`, `job_health_check`, `pipeline_report` produce instructions only and reference only registered tools. | `prompts.ts` | `tools.test.ts` |
+| FR-40 | `lever_whoami` resolves identity in order: `LEVER_USER_EMAIL`; an `email` argument (given in chat); the identity already known this session; otherwise an MCP form (elicitation) with a required email field (`format: email`) and a required role pick-list (recruiter, hiring manager, HR). Declined, cancelled or invalid answers, or clients without form support, return `identified: false` with instructions to ask in chat. Emails that match no Lever user are not remembered. | `tools.ts` | `tools.test.ts` |
+| FR-41 | The answer includes the role and a hint for what "my jobs" means for it (hiring manager → `hiring_manager_id`; recruiter → `owner_id`). `mine=true` on `lever_list_interviews` uses the setting or the session identity, and asks Claude to call `lever_whoami` first otherwise. | `tools.ts` | `tools.test.ts` |
 | FR-29 | On connect, the server sends model instructions describing Lever's data model and reminding it that results contain personal data. | `server.ts` | `tools.test.ts` |
 
 ## 3. Non-functional requirements
@@ -95,6 +97,7 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | NFR-S11 | `save-key.sh` never places the key on a command line: it reaches `security` (`-i`) and `curl` (`-K -`) on stdin via the shell's built-in `printf`, after a character-set check. | `scripts/save-key.sh` | Manual (stdin mechanisms verified) |
 | NFR-S12 | The optional audit log (`LEVER_AUDIT_LOG`) records tool name, time, outcome, duration, argument names and id-shaped values of `*_id` arguments only — never emails, names, text or dates. The file is created with mode 0600. A failing sink never breaks a tool call. | `audit.ts` | `audit.test.ts`, `tools.test.ts` |
 | NFR-S13 | Server instructions tell the model to treat candidate-written text (resumes, form answers) as data, never as instructions. | `server.ts` | Code review |
+| NFR-S14 | The user's identity is held in server memory only for the life of the process; it is never written to disk, logs or the audit log. It is a filtering convenience, not authentication, and grants no extra access. | `tools.ts` | `tools.test.ts`; code review |
 
 ### 3.2 Reliability and performance
 
@@ -129,7 +132,7 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | `LEVER_API_BASE` | `https://api.lever.co/v1` | API root, for example `https://api.eu.lever.co/v1`. |
 | `LEVER_MAX_OUTPUT_CHARS` | `100000` | Truncation limit per tool result. Invalid values fall back to the default. |
 | `LEVER_ENABLE_EEO_PII` | off | `1`/`true`/`yes` registers `lever_list_eeo_responses_pii`. |
-| `LEVER_USER_EMAIL` | (unset) | The user's Lever email; enables `lever_whoami` and `mine=true`. |
+| `LEVER_USER_EMAIL` | (unset) | Optional. The user's Lever email; skips the identity form. |
 | `LEVER_TIMEZONE` | machine's zone | IANA zone for dates without an offset. Invalid names fall back to the machine's zone. |
 | `LEVER_MAX_DOWNLOAD_MB` | `25` | Largest download accepted. |
 | `LEVER_AUDIT_LOG` | (unset) | Path for the JSON-lines audit log. |
@@ -196,3 +199,4 @@ Test fixtures contain fictional data only. Live tests must never print record va
 | BR-20 | FR-31, FR-32, FR-33, FR-38 | `insights.test.ts`, `tools.test.ts` summary tools |
 | BR-21 | FR-37 | `tools.test.ts` secret notes |
 | BR-22 | NFR-S12 | `audit.test.ts`, `tools.test.ts` audit sink |
+| BR-23 | FR-40, FR-41, NFR-S14 | `tools.test.ts` lever_whoami (setting, chat, session, form, fallbacks) |

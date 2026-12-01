@@ -84,7 +84,7 @@ clients, point them at `node /Users/simon/Documents/project-mcp-server-for-lever
 
 | Env var | Default | Purpose |
 |---|---|---|
-| `LEVER_USER_EMAIL` | (unset) | Your Lever email, so "my jobs" / "my interviews" work (`lever_whoami`, `mine=true`) |
+| `LEVER_USER_EMAIL` | (unset) | Optional. Skips the "who are you?" form for a single-user install |
 | `LEVER_TIMEZONE` | machine's zone | IANA zone for dates like `2026-03-31` (= that whole day there) |
 | `LEVER_API_BASE` | `https://api.lever.co/v1` | API root |
 | `LEVER_ENABLE_EEO_PII` | off | Registers `lever_list_eeo_responses_pii` (identifiable EEO data) |
@@ -103,7 +103,7 @@ overall budget per request. The limit is per server process: several Claude sess
 
 | Tool | Endpoint(s) |
 |---|---|
-| `lever_whoami` | `GET /users?email=$LEVER_USER_EMAIL` — who "me" is |
+| `lever_whoami` | Who "me" is: from `LEVER_USER_EMAIL`, the session, or a form asking for email and role; checked with `GET /users?email=` |
 | `lever_list_opportunities` | `GET /opportunities` (all documented filters; dates accept ISO or epoch ms) |
 | `lever_get_opportunity` | `GET /opportunities/:id` |
 | `lever_list_deleted_opportunities` | `GET /opportunities/deleted` |
@@ -129,6 +129,17 @@ Most tools accept `fields` to return only some fields. `lever_list_postings` lea
 `include` contains `content`, and also filters by title `text`, `owner_id` and `hiring_manager_id`;
 `lever_list_users` filters by `name`; `lever_list_opportunities` by `owner_id`. Notes marked secret in Lever
 are hidden unless `include_secret_notes` is set.
+
+## Who is "me"?
+
+A Lever API key belongs to the whole account, so the server can't tell who is asking. The first time someone
+asks about "my jobs" or "my interviews", `lever_whoami` shows a short form in the Claude app (MCP
+elicitation) asking for their Lever email and role: recruiter, hiring manager or HR. The answer is checked
+against Lever's users and kept in memory until Claude is closed; it is never written to disk or the audit log.
+Clients that can't show forms fall back to Claude asking in chat. Set `LEVER_USER_EMAIL` to skip the form.
+
+This is a convenience for filtering, not authentication: everyone using the installation still sees what
+the shared key can see.
 
 ## Prompts
 

@@ -13,6 +13,8 @@
  *   {@link okResult}, which shortens oversized output while keeping it valid JSON.
  * - **Errors are results.** Failures become `isError` results via {@link errorResult}; tools never throw.
  * - **Optional audit.** Each call can be recorded (tool, outcome, ids only) via {@link AuditSink}.
+ * - **Identity on request.** `lever_whoami` learns who the user is from a setting, from chat, or by
+ *   asking with an MCP form (elicitation), and keeps it in memory for the session only.
  *
  * @module tools
  */
@@ -40,7 +42,7 @@ export interface ToolOptions {
   eeoPiiEnabled?: boolean;
   /** IANA time zone for dates without an offset. Default: the machine's zone. */
   timeZone?: string;
-  /** Email of the person using this installation; powers `lever_whoami` and "mine" filters. */
+  /** Email of the person using this installation. When unset, `lever_whoami` asks the user. */
   userEmail?: string;
   /** Receives one audit entry per tool call. */
   audit?: AuditSink;
@@ -150,6 +152,25 @@ const REFERENCE_UNPAGED: ReadonlySet<string> = new Set(["disposition_stages"]);
 /** Fields kept when `lever_whoami` returns the user's record. */
 const WHOAMI_FIELDS = ["id", "name", "email", "accessRole", "jobTitle", "deactivatedAt"] as const;
 
+/** Roles a user can pick. They shape defaults ("my jobs"); they grant no permissions. */
+export const USER_ROLES = {
+  recruiter: "Recruiter",
+  hiring_manager: "Hiring manager",
+  hr: "HR / People team",
+} as const;
+export type UserRole = keyof typeof USER_ROLES;
+
+/** Simple email shape check; Lever does the real match. */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Who is using this server process, once known. Held in memory only, never written to disk. */
+interface SessionIdentity {
+  email: string;
+  role?: UserRole;
+  source: "setting" | "provided" | "form";
+  user: Record<string, unknown>;
+}
+
 /**
  * Keep only records matching `keep`, recording how many were looked at. Used for filters Lever
  * does not support server-side, so they apply to the pages fetched, not the whole account.
@@ -174,6 +195,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
   const maxChars = options.maxOutputChars ?? DEFAULT_MAX_OUTPUT_CHARS;
   const tz = options.timeZone ?? systemTimeZone();
   const now = options.now ?? Date.now;
+  let identity: SessionIdentity | undefined;
   const start = (v: string | number | undefined) => toMs(v, "start", tz);
   const end = (v: string | number | undefined) => toMs(v, "end", tz);
 
@@ -225,25 +247,120 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
 
   // ===== Identity =====
 
+  /** Look up a Lever user by email; undefined when there is no such user. */
+  const findUser = async (email: string) => {
+    const page = await lever.list<Record<string, unknown>>("/users", { email, limit: 1 });
+    const user = page.data[0];
+    return user ? Object.fromEntries(WHOAMI_FIELDS.filter((f) => f in user).map((f) => [f, user[f]])) : undefined;
+  };
+
+  /**
+   * Ask the user for their email and role with an MCP form. Undefined if the client can't show
+   * forms, or the user declines, cancels or gives an answer that fails the form's own checks (the
+   * SDK validates answers against the schema and throws on a mismatch).
+   */
+  const askUser = async (): Promise<{ email: string; role?: UserRole } | undefined> => {
+    if (!server.server.getClientCapabilities()?.elicitation) return undefined;
+    let res;
+    try {
+      res = await server.server.elicitInput({
+      mode: "form",
+      message:
+        "Who are you in Lever? This lets the assistant answer questions about your jobs, candidates and interviews. " +
+        "It is kept only until Claude is closed.",
+      requestedSchema: {
+        type: "object",
+        properties: {
+          email: { type: "string", title: "Your Lever email", format: "email" },
+          role: {
+            type: "string",
+            title: "Your role",
+            oneOf: Object.entries(USER_ROLES).map(([value, title]) => ({ const: value, title })),
+          },
+        },
+        required: ["email", "role"],
+      },
+      });
+    } catch {
+      return undefined;
+    }
+    if (res.action !== "accept" || !res.content) return undefined;
+    const email = String(res.content.email ?? "").trim();
+    const role = String(res.content.role ?? "") as UserRole;
+    return EMAIL.test(email) ? { email, role: role in USER_ROLES ? role : undefined } : undefined;
+  };
+
+  /** What "my jobs" means for a role. */
+  const myJobsHint = (role?: UserRole) =>
+    role === "hiring_manager"
+      ? "For 'my jobs', use lever_list_postings with hiring_manager_id = user.id."
+      : role === "recruiter"
+        ? "For 'my jobs', use lever_list_postings with owner_id = user.id; for 'my candidates', lever_list_opportunities with owner_id = user.id."
+        : "For 'my jobs', check postings where user.id is the owner or the hiring manager.";
+
+  const describe = (who: SessionIdentity) => ({
+    identified: true,
+    source: who.source,
+    role: who.role ? USER_ROLES[who.role] : null,
+    user: who.user,
+    hint: myJobsHint(who.role) + " For interviews, use lever_list_interviews with mine=true.",
+  });
+
+  // ===== Identity =====
+
   tool(
     "lever_whoami",
     "Who am I in Lever",
-    "Return the Lever user record of the person using this assistant (from the LEVER_USER_EMAIL setting). " +
-      "Call this first whenever the user says 'my', 'me' or 'I' (my jobs, my candidates, my interviews), then use the " +
-      "returned id as owner_id / hiring_manager_id, or use mine=true where a tool offers it.",
-    {},
-    async () => {
-      if (!options.userEmail) {
-        return {
-          configured: false,
-          note: "LEVER_USER_EMAIL is not set for this installation, so 'my' questions need the user's email address. Ask the user for it.",
-        };
+    "Identify the person using this assistant. Call this first whenever the user says 'my', 'me' or 'I' (my jobs, my " +
+      "candidates, my interviews). It uses, in order: the LEVER_USER_EMAIL setting, an identity already given in this " +
+      "session, or a short form asking the user for their Lever email and role. If the user's app can't show forms, ask " +
+      "the user for their Lever email and role in chat and call this again with `email` and `role`. The identity is a " +
+      "convenience for filtering, not a permission.",
+    {
+      email: z.string().optional().describe("The user's Lever email, when they have told you it in chat"),
+      role: z.enum(Object.keys(USER_ROLES) as [UserRole, ...UserRole[]]).optional().describe("recruiter, hiring_manager or hr"),
+    },
+    async (a) => {
+      const provided = a.email?.trim();
+      if (provided && !EMAIL.test(provided)) throw new Error(`"${provided}" is not an email address`);
+
+      let email: string | undefined;
+      let role = a.role ?? identity?.role;
+      let source: SessionIdentity["source"];
+      if (options.userEmail) {
+        email = options.userEmail;
+        source = "setting";
+      } else if (provided) {
+        email = provided;
+        source = "provided";
+      } else if (identity) {
+        if (a.role && a.role !== identity.role) identity = { ...identity, role: a.role };
+        return describe(identity);
+      } else {
+        const answer = await askUser();
+        if (!answer) {
+          return {
+            identified: false,
+            note:
+              "I don't know who the user is yet. Ask them for their Lever email address and whether they are a recruiter, " +
+              "hiring manager or HR, then call lever_whoami again with `email` and `role`.",
+          };
+        }
+        email = answer.email;
+        role = answer.role ?? role;
+        source = "form";
       }
-      const page = await lever.list<Record<string, unknown>>("/users", { email: options.userEmail, limit: 1 });
-      const user = page.data[0];
-      return user
-        ? { configured: true, user: Object.fromEntries(WHOAMI_FIELDS.filter((f) => f in user).map((f) => [f, user[f]])) }
-        : { configured: true, user: null, note: `No Lever user has the email ${options.userEmail}.` };
+
+      if (identity && identity.email.toLowerCase() === email.toLowerCase()) {
+        identity = { ...identity, role, source };
+        return describe(identity);
+      }
+      const user = await findUser(email);
+      if (!user) {
+        return { identified: false, note: `No Lever user has the email ${email}. Check the spelling, or ask the user for the email they sign in to Lever with.` };
+      }
+      identity = { email, role, source, user };
+      return describe(identity);
     },
   );
 
@@ -519,7 +636,7 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
       start: z.union([z.string(), z.number()]).describe("From (YYYY-MM-DD = start of that day, ISO-8601, or epoch ms)"),
       end: z.union([z.string(), z.number()]).describe("To (YYYY-MM-DD = end of that day, ISO-8601, or epoch ms)"),
       interviewer_email: z.string().optional().describe("Only interviews this person is on"),
-      mine: z.boolean().optional().describe("Only interviews the current user (LEVER_USER_EMAIL) is on"),
+      mine: z.boolean().optional().describe("Only interviews the current user is on (call lever_whoami first)"),
       posting_id: multi("Only candidates on these postings"),
       include_archived: z.boolean().optional().describe("Also check archived candidates (default false)"),
       include_canceled: z.boolean().optional().describe("Include cancelled interviews (default false)"),
@@ -529,8 +646,9 @@ export function registerTools(server: McpServer, lever: LeverReader, options: To
       const from = start(a.start);
       const to = end(a.end);
       if (from === undefined || to === undefined) throw new Error("start and end are both required");
-      if (a.mine && !options.userEmail) throw new Error("mine=true needs LEVER_USER_EMAIL to be set; ask the user for their email instead");
-      const email = a.mine ? options.userEmail : a.interviewer_email;
+      const myEmail = options.userEmail ?? identity?.email;
+      if (a.mine && !myEmail) throw new Error("mine=true needs to know who the user is: call lever_whoami first");
+      const email = a.mine ? myEmail : a.interviewer_email;
       const scan = await scanOpportunities(
         { posting_id: a.posting_id, archived: a.include_archived ? undefined : false },
         a.max_opportunities ?? 150,
