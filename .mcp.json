@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "lever-readonly": {
+      "command": "node",
+      "args": ["/Users/simon/Documents/project-mcp-server-for-lever/dist/index.js"],
+      "env": {
+        "LEVER_ENABLE_EEO_PII": "false"
+      }
+    }
+  }
+}

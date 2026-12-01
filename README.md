@@ -1,0 +1,81 @@
+# lever-mcp-server
+
+Local, **read-only** MCP server for the [Lever ATS API](https://hire.lever.co/developer/documentation), over stdio.
+
+## Read-only guarantee
+
+`src/lever.ts` has exactly one network call, `fetch(..., { method: "GET" })`. No code path can send
+POST/PUT/PATCH/DELETE, whatever the API key itself is allowed to do. All tools carry `readOnlyHint: true`.
+Ids are validated (`[A-Za-z0-9_-]`) before they are put into URL paths.
+
+## API key
+
+The key is read at startup, in this order:
+
+1. `LEVER_API_KEY` env var (avoid on shared machines)
+2. macOS Keychain, service `lever-api-key` (override with `LEVER_KEYCHAIN_SERVICE`):
+
+Save it with:
+
+```bash
+npm run save-key
+```
+
+This opens a native macOS dialog with a hidden field. Paste the key and click **Save**. The script stores it
+in the Keychain, then prints only the key's length and Lever's HTTP status (`200 OK` = working).
+
+Avoid `security add-generic-password ... -w` with no value: its interactive prompt silently truncates
+input to 128 characters (Lever keys can be ~645), which gives a `401 Invalid API key`.
+
+The key is sent as HTTP Basic auth (key as username, blank password). It is never logged.
+
+## Build & run
+
+```bash
+npm install
+npm run build
+node scripts/smoke.mjs     # spawns the server, lists tools, makes a few calls
+```
+
+`.mcp.json` registers it for Claude Code when opened in this folder. For Claude Desktop or other
+clients, point them at `node /Users/simon/Documents/project-mcp-server-for-lever/dist/index.js`.
+
+## Configuration
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `LEVER_API_BASE` | `https://api.lever.co/v1` | API root |
+| `LEVER_ENABLE_EEO_PII` | off | Registers `lever_list_eeo_responses_pii` (identifiable EEO data) |
+| `LEVER_MAX_OUTPUT_CHARS` | `100000` | Truncates large tool results |
+| `LEVER_KEYCHAIN_SERVICE` | `lever-api-key` | Keychain item name |
+
+Rate limiting: a client-side token bucket of 8 req/s with bursts of 15 (Lever allows 10/s, bursts of 20).
+429 and 503 responses are retried with exponential backoff, honouring `Retry-After`.
+
+## Tools
+
+| Tool | Endpoint(s) |
+|---|---|
+| `lever_list_opportunities` | `GET /opportunities` (all documented filters; dates accept ISO or epoch ms) |
+| `lever_get_opportunity` | `GET /opportunities/:id` |
+| `lever_list_deleted_opportunities` | `GET /opportunities/deleted` |
+| `lever_get_contact` | `GET /contacts/:id` |
+| `lever_get_opportunity_records` | `GET /opportunities/:id/{interviews,panels,feedback,notes,offers,forms,referrals,resumes,files,file_actions}[/:rid]` |
+| `lever_read_document` | `GET /opportunities/:id/{resumes,files,offers}/:did/download` → text (PDF/DOCX/HTML/text) |
+| `lever_list_deleted_applications` | `GET /applications/deleted` |
+| `lever_list_postings` / `lever_get_posting` | `GET /postings`, `/postings/:id` (+ `/apply`, `/users`) |
+| `lever_list_deleted_postings` | `GET /postings/deleted` |
+| `lever_list_requisitions` / `lever_get_requisition` | `GET /requisitions[/:id]` |
+| `lever_list_users` / `lever_get_user` | `GET /users[/:id]` |
+| `lever_get_reference_data` | `GET /stages, /tags, /sources, /archive_reasons, /disposition_stages, /requisition_fields, /feedback_templates, /form_templates` |
+| `lever_list_audit_events` | `GET /audit_events` (paid add-on) |
+| `lever_list_eeo_responses` | `GET /eeo/responses` (anonymous) |
+| `lever_list_eeo_responses_pii` | `GET /eeo/responses/pii`, **only when `LEVER_ENABLE_EEO_PII=true`** |
+
+Deprecated `/candidates/*` and per-application endpoints are deliberately not used.
+
+## Data sensitivity
+
+The key has no confidential-data access (verified 2026-11-30: `confidentiality=all` → 403), and no audit-events access. Tool output includes candidate PII, compensation (offers),
+and EEO demographics. Everything stays local except the calls to `api.lever.co`, and whatever the
+connected MCP client sends on to its model.

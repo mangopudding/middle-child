@@ -1,0 +1,31 @@
+{
+  "name": "lever-mcp-server",
+  "version": "0.1.0",
+  "description": "Local read-only MCP server for the Lever ATS API",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p .",
+    "start": "node dist/index.js",
+    "dev": "tsc -p . --watch",
+    "save-key": "bash scripts/save-key.sh"
+  },
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "mammoth": "^1.13.0",
+    "unpdf": "^2.2.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "bin": {
+    "lever-mcp-server": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
