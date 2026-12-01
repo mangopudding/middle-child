@@ -8,6 +8,7 @@
  * @module index
  */
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { fileAuditSink } from "./audit.js";
 import { loadConfig } from "./config.js";
 import { LeverClient, resolveApiKey } from "./lever.js";
 import { createServer } from "./server.js";
@@ -15,9 +16,16 @@ import { createServer } from "./server.js";
 const config = loadConfig();
 const lever = new LeverClient({
   baseUrl: config.baseUrl,
+  maxDownloadBytes: config.maxDownloadBytes,
   apiKey: () => resolveApiKey({ keychainService: config.keychainService }),
 });
-const server = createServer(lever, config);
+const server = createServer(lever, {
+  ...config,
+  audit: config.auditLogPath ? fileAuditSink(config.auditLogPath) : undefined,
+});
 
 await server.connect(new StdioServerTransport());
-console.error("lever-readonly MCP server running on stdio");
+console.error(
+  `lever-readonly MCP server running on stdio (time zone ${config.timeZone}` +
+    `${config.userEmail ? ", user configured" : ""}${config.auditLogPath ? ", audit log on" : ""})`,
+);

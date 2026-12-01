@@ -4,7 +4,7 @@
 |---|---|
 | **Document** | Business Requirements (BRD) |
 | **Product** | `lever-mcp-server`: a read-only MCP server for the Lever ATS |
-| **Version** | 0.1 (matches server version 0.1.0) |
+| **Version** | 0.2 (matches server version 0.2.0) |
 | **Status** | Draft for review |
 | **Related** | [Technical Requirements](technical-requirements.md) · [Architecture](architecture.md) · [End-user guide](lever-user-guide.html) |
 
@@ -97,6 +97,10 @@ Priorities use MoSCoW: **M**ust, **S**hould, **C**ould.
 | BR-16 | Large answers must be bounded so one broad question cannot flood the conversation. | S |
 | BR-17 | Recruiters and hiring managers must have plain-language documentation with ready-to-use questions. | M |
 | BR-18 | The product must stay within Lever's API rate limits so other integrations sharing the key are not disrupted. | M |
+| BR-19 | Users should be able to ask about "my" jobs, candidates and interviews without typing their own email each time. | S |
+| BR-20 | Pipeline counts, time-in-stage and cross-candidate interview questions should return exact figures quickly, without the model counting hundreds of records. | S |
+| BR-21 | Notes marked secret in Lever must not be shown unless the user specifically asks for them. | M |
+| BR-22 | Organizations should be able to keep a local record of which tools were called through the assistant, without storing candidate personal data. | S |
 
 ## 8. Success measures
 
@@ -134,11 +138,12 @@ These are proposed targets to agree with stakeholders, not measured results.
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Accidental change to Lever data | High | GET-only client; no write code paths; tools annotated read-only; tested (BR-1) |
-| Over-exposure of personal data | High | Data minimization guidance in server instructions; output limits; confidential data off by key; EEO-with-names off by default |
+| Over-exposure of personal data | High | Data minimization guidance in server instructions; output limits and `fields`; secret notes hidden by default; confidential data off by key; EEO-with-names off by default |
+| Prompt injection through candidate-written text (resumes, form answers) | Medium | No write tools exist to abuse; server instructions mark candidate text as data; users review output before acting |
 | Misuse of EEO data in individual decisions | High | Aggregate tool by default; identifiable tool gated by admin switch; user guidance in the playbook |
 | API key leakage | High | Keychain storage; never logged or returned; `.env` files git-ignored |
 | Wrong answers from model summarization | Medium | Users told to verify in Lever; raw records available on request |
-| Shared key sees more than an individual should | Medium | Issue a key with the minimum endpoint permissions; no confidential access unless required |
+| Shared key sees more than an individual should | Medium | Issue a key with the minimum endpoint permissions; no confidential access unless required; optional local audit log (BR-22) |
 | Lever API changes | Low | Live test script exercises every tool; failures surface as clear errors |
 
 ## 12. Compliance considerations

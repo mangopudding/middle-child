@@ -220,7 +220,7 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
       <div class="stats" aria-label="At a glance">
         <div><b id="stat-total">500</b><span>ready-to-use questions</span></div>
         <div><b id="stat-topics">25</b><span>topics</span></div>
-        <div><b>17</b><span>Lever tools</span></div>
+        <div><b id="stat-tools">21</b><span>Lever tools</span></div>
         <div><b>0</b><span>changes made to Lever</span></div>
       </div>
     </div>
@@ -257,6 +257,10 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
             <li>Give a time window: “this week”, “last quarter”, “since 1 March”.</li>
             <li>Say what you want back: a table, five bullets, an email draft.</li>
           </ul>
+        </div>
+        <div class="tip">
+          <h3>Use the ready-made workflows</h3>
+          <p>Your Claude app's prompt menu has five built-in workflows: <span class="ex">monday_briefing</span>, <span class="ex">interview_prep</span>, <span class="ex">candidate_debrief</span>, <span class="ex">job_health_check</span> and <span class="ex">pipeline_report</span>. Pick one, fill in the candidate or job, and send.</p>
         </div>
         <div class="tip">
           <h3>Check before you act</h3>
@@ -350,6 +354,7 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
             <div><span>Candidates, postings, interviews, feedback, offers</span><span class="st on">Available</span></div>
             <div><span>Resumes and attachments (text extracted)</span><span class="st on">Available</span></div>
             <div><span>Anonymous EEO survey totals</span><span class="st on">Available</span></div>
+            <div><span>“My jobs” and “my interviews” without typing your email</span><span class="st off">Needs your email in setup</span></div>
             <div><span>Confidential jobs and candidates</span><span class="st off">Not on this key</span></div>
             <div><span>Audit log</span><span class="st off">Not enabled</span></div>
             <div><span>EEO answers linked to names</span><span class="st off">Off by default</span></div>
@@ -361,7 +366,7 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
             <li>Answers can include names, contact details, resumes and pay. Share only what the other person needs.</li>
             <li>Don't paste candidate details into tools your company hasn't approved.</li>
             <li>Use EEO data in aggregate only. Never use it to make a decision about a person.</li>
-            <li>Notes marked secret in Lever may appear if your key can read them. Treat them as confidential.</li>
+            <li>Notes marked secret in Lever are hidden unless you ask for them. If you do, treat them as confidential.</li>
           </ul>
         </div>
       </div>
@@ -377,8 +382,11 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
       <div class="faq">
         <details><summary>Why can't it find a candidate I know is in Lever?</summary><p>Check the spelling of the email address, and whether the candidate is on a confidential job. Confidential records are hidden unless the API key was created with confidential access, and the current key wasn't.</p></details>
         <details><summary>Some questions have an orange label. What does it mean?</summary><p>They need something the current setup doesn't have: a key with confidential access, Lever's audit add-on, or the switch that allows EEO answers linked to names. Tick “Works with current setup” to hide them. Ask your Lever administrator if you need them.</p></details>
-        <details><summary>Are the numbers official reports?</summary><p>No. Claude counts and calculates from the records it reads, which is good for quick answers and trends. For figures you will publish or report upward, confirm them with Lever's own reports.</p></details>
+        <details><summary>Are the numbers official reports?</summary><p>No. Pipeline counts and time-in-stage are calculated exactly from the records the assistant reads, and each answer says how many records it checked. Other figures are worked out by Claude. For numbers you will publish or report upward, confirm them with Lever's own reports.</p></details>
+        <details><summary>Why does it ask for my email when I say “my jobs”?</summary><p>The assistant doesn't know who you are unless your administrator adds your Lever email to its setup (the <code>LEVER_USER_EMAIL</code> setting). Until then, include your email in the question once and Claude will remember it for the conversation.</p></details>
+        <details><summary>Do dates like “2026-03-31” include the whole day?</summary><p>Yes. A date on its own means that whole day in your time zone, so “created by 2026-03-31” includes everything on 31 March.</p></details>
         <details><summary>Can it read every resume?</summary><p>It reads PDF, Word (.docx), HTML and plain-text files. Scanned images contain no text to read, so the assistant will say so.</p></details>
+        <details><summary>Why can't I see a note I know exists?</summary><p>Notes marked secret in Lever are hidden by default. Ask for them explicitly, for example “include secret notes”, if you're allowed to see them.</p></details>
         <details><summary>Does anything I ask change Lever?</summary><p>No. The connection only reads. Even if you ask it to move a candidate or send an email, it can't. It will tell you so and can draft the message for you instead.</p></details>
         <details><summary>Why is a long list cut short?</summary><p>Very large answers are trimmed so the conversation stays fast. Narrow the question with a job, stage, date range or owner, or ask for a count first.</p></details>
         <details><summary>What do the grey labels like <code>lever_list_opportunities</code> mean?</summary><p>They are the Lever tools Claude will most likely use for that question. They are there for the curious and for whoever supports the assistant. You don't need them to ask a question.</p></details>
@@ -396,6 +404,10 @@ footer.foot { padding-block: 28px 40px; border-top: 1px solid var(--line); color
 <script>
 const CATS = [{"id":"start","name":"Getting started","blurb":"First questions to ask, and how to find your way around your Lever data."},{"id":"postings","name":"Job postings","blurb":"Review, compare and improve the jobs you advertise."},{"id":"pipeline","name":"Pipeline health","blurb":"See where candidates are, where they stall, and which jobs need help."},{"id":"search","name":"Finding candidates","blurb":"Search by email, tag, source, stage, date and more."},{"id":"profile","name":"Candidate profiles","blurb":"Everything about one person: history, links, consent, notes and files."},{"id":"resumes","name":"Resume screening","blurb":"Read resumes and attachments, and compare them against the job."},{"id":"interviews","name":"Interviews","blurb":"See scheduled and completed interviews, and prepare for them."},{"id":"panels","name":"Panels & interviewers","blurb":"Who interviews, how often, and how panels are put together."},{"id":"feedback","name":"Feedback & scorecards","blurb":"Read, summarize and check the quality of interviewer feedback."},{"id":"decisions","name":"Hiring decisions","blurb":"Prepare debriefs, weigh the evidence and write up decisions."},{"id":"offers","name":"Offers","blurb":"Track offer status, read offer documents and prepare offer conversations."},{"id":"sourcing","name":"Sourcing & channels","blurb":"Find out which channels bring candidates who get hired."},{"id":"referrals","name":"Referrals","blurb":"Track referrals, referrers and referral outcomes."},{"id":"tags","name":"Tags & talent pools","blurb":"Use tags to build, review and tidy talent pools."},{"id":"archive","name":"Archived candidates","blurb":"Understand why candidates leave the process and at which stage."},{"id":"rediscovery","name":"Talent rediscovery","blurb":"Reconnect with strong past candidates before you start sourcing."},{"id":"metrics","name":"Speed & funnel metrics","blurb":"Measure time to hire, conversion and drop-off."},{"id":"briefings","name":"Briefings & updates","blurb":"Ready-made status updates for hiring managers and recruiters."},{"id":"reqs","name":"Requisitions & headcount","blurb":"Track approved headcount and how it maps to jobs and candidates."},{"id":"team","name":"Recruiting team","blurb":"Users, roles, ownership and workload across the hiring team."},{"id":"experience","name":"Candidate experience","blurb":"Application forms, wait times and process length from the candidate's side."},{"id":"dei","name":"Diversity reporting","blurb":"Aggregate EEO reporting and process-fairness checks. Individual EEO data needs an admin switch."},{"id":"hygiene","name":"Data quality & privacy","blurb":"Keep records clean and handle privacy requests."},{"id":"audit","name":"Audit & security","blurb":"Account activity and access reviews. Most of these need Lever's audit add-on."},{"id":"config","name":"Account setup","blurb":"Stages, archive reasons, scorecards and forms: how your Lever account is configured."}];
 const TOOL_INFO = {
+  lever_whoami: "Who you are in Lever, so questions about “my jobs” and “my interviews” work.",
+  lever_pipeline_summary: "Exact candidate counts per stage, overall and per job, calculated for you.",
+  lever_stage_durations: "Average and longest time candidates spend in each stage, and who is waiting now.",
+  lever_list_interviews: "Interviews in a date range across candidates, optionally just yours or one interviewer's.",
   lever_list_opportunities: "Search candidates by email, job, stage, tag, source, origin, owner, archive status and date ranges.",
   lever_get_opportunity: "One candidate's full record: stage history, links, tags, owner, source and consent.",
   lever_get_contact: "The person behind one or more applications: name, emails, phones and location.",
@@ -403,12 +415,12 @@ const TOOL_INFO = {
   lever_read_document: "Downloads a resume, attachment or offer letter and reads its text.",
   lever_list_deleted_opportunities: "Candidates deleted from Lever, by date.",
   lever_list_deleted_applications: "Applications deleted in a date window of up to 30 days.",
-  lever_list_postings: "Job postings by state, team, department, location, commitment and tag.",
+  lever_list_postings: "Job postings by title, state, team, department, location, owner, hiring manager and tag.",
   lever_get_posting: "One posting with its description, application questions and who can see it.",
   lever_list_deleted_postings: "Postings deleted in a date window of up to 30 days.",
   lever_list_requisitions: "Requisitions and headcount by code, status and date.",
   lever_get_requisition: "One requisition's details, including headcount and compensation band.",
-  lever_list_users: "Lever users by email and access role, including deactivated users.",
+  lever_list_users: "Lever users by name, email and access role, including deactivated users.",
   lever_get_user: "One user's name, job title, role and manager.",
   lever_get_reference_data: "Account setup: stages, tags, sources, archive reasons, scorecards and form templates.",
   lever_list_audit_events: "The account audit log. Needs Lever's audit add-on.",
@@ -592,6 +604,7 @@ loadData().then((d) => {
   DATA = d;
   $("#stat-total").textContent = DATA.length;
   $("#stat-topics").textContent = CATS.length;
+  $("#stat-tools").textContent = Object.keys(TOOL_INFO).length - 1; // the EEO-with-names tool is off by default
   renderTools();
   render();
 }).catch((err) => {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  DownloadTooLargeError,
   LeverApiError,
   LeverClient,
   RateLimiter,
@@ -237,5 +238,72 @@ describe("LeverClient", () => {
     const d = await c.download("/x");
     expect(d.contentType).toMatch(/text\/plain|application\/octet-stream/);
     expect(d.filename).toBeUndefined();
+  });
+});
+
+describe("LeverClient deadline", () => {
+  /** A client whose clock advances only when it sleeps. */
+  function timed(responses: Scripted[], deadlineMs: number) {
+    const f = scriptedFetch(responses);
+    let t = 0;
+    const sleeps: number[] = [];
+    const c = new LeverClient({
+      fetch: f.fetch,
+      apiKey: async () => "k",
+      rateLimiter: null,
+      random: () => 0,
+      deadlineMs,
+      now: () => t,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        t += ms;
+      },
+    });
+    return { c, requests: f.requests, sleeps };
+  }
+
+  it("stops retrying 503 when the next wait would pass the deadline", async () => {
+    const { c, requests, sleeps } = timed([{ status: 503, body: { code: "Unavailable", message: "busy" } }], 2000);
+    await expect(c.get("/x")).rejects.toMatchObject({ status: 503, code: "Unavailable" });
+    expect(sleeps).toEqual([500, 1000]); // 500 + 1000 = 1500 used; next 2000 would pass 2000
+    expect(requests).toHaveLength(3);
+  });
+
+  it("does not wait for a Retry-After longer than the time left", async () => {
+    const { c, sleeps } = timed([{ status: 429, headers: { "retry-after": "120" }, body: { code: "TooMany" } }], 90_000);
+    await expect(c.get("/x")).rejects.toMatchObject({ status: 429 });
+    expect(sleeps).toEqual([]);
+  });
+
+  it("stops retrying network errors at the deadline", async () => {
+    const { c, requests } = timed([{ throws: new TypeError("ECONNRESET") }], 1200);
+    await expect(c.get("/x")).rejects.toThrow("ECONNRESET");
+    expect(requests).toHaveLength(2); // 500 ms wait fits, the 1000 ms one does not
+  });
+});
+
+describe("LeverClient download limit", () => {
+  const dl = (responses: Scripted[], maxDownloadBytes: number) =>
+    new LeverClient({ fetch: scriptedFetch(responses).fetch, apiKey: async () => "k", rateLimiter: null, maxDownloadBytes });
+
+  it("refuses a declared Content-Length over the limit without reading the body", async () => {
+    const c = dl([{ raw: "x".repeat(10), headers: { "content-length": "5000000" } }], 1_048_576);
+    await expect(c.download("/f")).rejects.toThrow(/File is 4\.8 MB, over the 1\.0 MB download limit/);
+  });
+
+  it("stops reading a streamed body once it passes the limit", async () => {
+    const c = dl([{ raw: "y".repeat(2048), headers: { "content-type": "application/pdf" } }], 1024);
+    await expect(c.download("/f")).rejects.toBeInstanceOf(DownloadTooLargeError);
+  });
+
+  it("accepts files up to the limit", async () => {
+    const c = dl([{ raw: "z".repeat(1024), headers: { "content-type": "text/plain" } }], 1024);
+    await expect(c.download("/f")).resolves.toMatchObject({ contentType: "text/plain" });
+  });
+
+  it("handles an empty body", async () => {
+    const f = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
+    const c = new LeverClient({ fetch: f, apiKey: async () => "k", rateLimiter: null });
+    expect((await c.download("/f")).bytes.length).toBe(0);
   });
 });

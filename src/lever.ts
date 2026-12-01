@@ -8,7 +8,9 @@
  * Other responsibilities:
  * - Authentication: HTTP Basic, API key as username, blank password ({@link resolveApiKey}).
  * - Rate limiting: a client-side token bucket below Lever's 10 req/s limit ({@link RateLimiter}).
- * - Resilience: retries with exponential backoff on 429/503 and network errors ({@link backoffMs}).
+ * - Resilience: retries with exponential backoff on 429/503 and network errors ({@link backoffMs}),
+ *   bounded by an overall per-request deadline so a call cannot hang for minutes.
+ * - Memory safety: downloads are capped ({@link DownloadTooLargeError}).
  * - Pagination: follows Lever's opaque `next` cursor ({@link LeverClient.list}).
  *
  * Every collaborator (fetch, clock, key source) can be injected, so the client is unit-testable
@@ -79,6 +81,27 @@ export class LeverApiError extends Error {
     this.name = "LeverApiError";
   }
 }
+
+/** Thrown when a download is larger than the client's `maxDownloadBytes`. */
+export class DownloadTooLargeError extends Error {
+  constructor(
+    public readonly limitBytes: number,
+    public readonly sizeBytes?: number,
+  ) {
+    const mb = (n: number) => `${(n / 1_048_576).toFixed(1)} MB`;
+    super(
+      sizeBytes !== undefined
+        ? `File is ${mb(sizeBytes)}, over the ${mb(limitBytes)} download limit (LEVER_MAX_DOWNLOAD_MB).`
+        : `File is over the ${mb(limitBytes)} download limit (LEVER_MAX_DOWNLOAD_MB).`,
+    );
+    this.name = "DownloadTooLargeError";
+  }
+}
+
+/** Default cap on a single download: 25 MB. */
+export const DEFAULT_MAX_DOWNLOAD_BYTES = 25 * 1_048_576;
+/** Default overall time budget for one request, including retries: 90 s. */
+export const DEFAULT_DEADLINE_MS = 90_000;
 
 // ---------------------------------------------------------------------------------------------
 // API key
@@ -236,8 +259,17 @@ export interface LeverClientOptions {
   rateLimiter?: RateLimiter | null;
   /** Retries for 429/503/network errors. Default: 5. */
   maxRetries?: number;
-  /** Per-request timeout in ms. Default: 60 000. */
+  /** Per-attempt timeout in ms. Default: 60 000. */
   timeoutMs?: number;
+  /**
+   * Overall budget for one request including all retries, in ms. No retry is started if it would
+   * end after the deadline, and each attempt's timeout is cut to the time left. Default: 90 000.
+   */
+  deadlineMs?: number;
+  /** Largest download accepted, in bytes. Default: 25 MB. */
+  maxDownloadBytes?: number;
+  /** Clock for the deadline. Default: `Date.now`. */
+  now?: () => number;
   /** Jitter source for backoff. */
   random?: () => number;
 }
@@ -252,6 +284,9 @@ export class LeverClient implements LeverReader {
   private readonly maxRetries: number;
   private readonly timeoutMs: number;
   private readonly random: () => number;
+  private readonly deadlineMs: number;
+  private readonly maxDownloadBytes: number;
+  private readonly now: () => number;
   private authPromise?: Promise<string>;
 
   constructor(options: LeverClientOptions = {}) {
@@ -263,6 +298,9 @@ export class LeverClient implements LeverReader {
     this.maxRetries = options.maxRetries ?? 5;
     this.timeoutMs = options.timeoutMs ?? 60_000;
     this.random = options.random ?? Math.random;
+    this.deadlineMs = options.deadlineMs ?? DEFAULT_DEADLINE_MS;
+    this.maxDownloadBytes = options.maxDownloadBytes ?? DEFAULT_MAX_DOWNLOAD_BYTES;
+    this.now = options.now ?? Date.now;
   }
 
   /** Basic-auth header value, resolved once and cached. A failed lookup is not cached. */
@@ -280,11 +318,15 @@ export class LeverClient implements LeverReader {
    * The single network primitive. Method is hard-coded to GET.
    *
    * Retries 429 and 503 (honouring `Retry-After` seconds when present) and network errors, up to
-   * `maxRetries` times. Any other non-2xx response becomes a {@link LeverApiError}.
+   * `maxRetries` times, but never past the overall `deadlineMs`: when the next wait would end after
+   * the deadline, the last error is returned instead. Any other non-2xx response becomes a
+   * {@link LeverApiError}.
    */
   private async rawGet(path: string, query: Query | undefined, accept: string): Promise<Response> {
     const url = buildUrl(this.baseUrl, path, query);
     const auth = await this.authHeader();
+    const started = this.now();
+    const remaining = () => this.deadlineMs - (this.now() - started);
     for (let attempt = 0; ; attempt++) {
       await this.limiter?.take();
       let res: Response;
@@ -293,20 +335,24 @@ export class LeverClient implements LeverReader {
           method: "GET",
           headers: { Authorization: auth, Accept: accept, "User-Agent": "lever-mcp-server/0.1 (read-only)" },
           redirect: "follow",
-          signal: AbortSignal.timeout(this.timeoutMs),
+          signal: AbortSignal.timeout(Math.max(1, Math.min(this.timeoutMs, remaining()))),
         });
       } catch (err) {
-        if (attempt < this.maxRetries) {
-          await this.sleep(backoffMs(attempt, this.random));
+        const delay = backoffMs(attempt, this.random);
+        if (attempt < this.maxRetries && delay < remaining()) {
+          await this.sleep(delay);
           continue;
         }
         throw err;
       }
       if ((res.status === 429 || res.status === 503) && attempt < this.maxRetries) {
         const retryAfter = Number(res.headers.get("retry-after"));
-        await res.body?.cancel();
-        await this.sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : backoffMs(attempt, this.random));
-        continue;
+        const delay = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : backoffMs(attempt, this.random);
+        if (delay < remaining()) {
+          await res.body?.cancel();
+          await this.sleep(delay);
+          continue;
+        }
       }
       if (!res.ok) {
         let code = `HTTP${res.status}`;
@@ -350,11 +396,38 @@ export class LeverClient implements LeverReader {
     return { data: out, next: page.hasNext ? page.next : undefined, hasNext: page.hasNext ?? false };
   }
 
-  /** @inheritDoc */
+  /**
+   * GET a binary resource, refusing anything over `maxDownloadBytes`.
+   *
+   * A declared `Content-Length` over the limit is refused before reading; otherwise the body is
+   * streamed and reading stops as soon as the limit is passed, so memory use stays bounded.
+   *
+   * @throws DownloadTooLargeError when the file is over the limit.
+   */
   async download(path: string, query?: Query): Promise<DownloadedFile> {
     const res = await this.rawGet(path, query, "*/*");
+    const declared = Number(res.headers.get("content-length"));
+    if (Number.isFinite(declared) && declared > this.maxDownloadBytes) {
+      await res.body?.cancel();
+      throw new DownloadTooLargeError(this.maxDownloadBytes, declared);
+    }
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    const reader = res.body?.getReader();
+    if (reader) {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > this.maxDownloadBytes) {
+          await reader.cancel();
+          throw new DownloadTooLargeError(this.maxDownloadBytes);
+        }
+        chunks.push(value);
+      }
+    }
     return {
-      bytes: Buffer.from(await res.arrayBuffer()),
+      bytes: Buffer.concat(chunks),
       contentType: res.headers.get("content-type") ?? "application/octet-stream",
       filename: parseContentDispositionFilename(res.headers.get("content-disposition")),
     };

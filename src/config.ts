@@ -6,6 +6,7 @@
  *
  * @module config
  */
+import { isValidTimeZone, systemTimeZone } from "./dates.js";
 
 /** Default Lever API root (US data centre). */
 export const DEFAULT_BASE_URL = "https://api.lever.co/v1";
@@ -13,6 +14,8 @@ export const DEFAULT_BASE_URL = "https://api.lever.co/v1";
 export const DEFAULT_KEYCHAIN_SERVICE = "lever-api-key";
 /** Default cap on the size of one tool result, in characters. */
 export const DEFAULT_MAX_OUTPUT_CHARS = 100_000;
+/** Default cap on one document download, in megabytes. */
+export const DEFAULT_MAX_DOWNLOAD_MB = 25;
 
 /** Resolved server configuration. */
 export interface ServerConfig {
@@ -20,30 +23,57 @@ export interface ServerConfig {
   baseUrl: string;
   /** Keychain service name for the API key. Env: `LEVER_KEYCHAIN_SERVICE`. */
   keychainService: string;
-  /** Tool results longer than this are truncated with a notice. Env: `LEVER_MAX_OUTPUT_CHARS`. */
+  /** Tool results longer than this are shortened. Env: `LEVER_MAX_OUTPUT_CHARS`. */
   maxOutputChars: number;
+  /** Largest document download accepted, in bytes. Env: `LEVER_MAX_DOWNLOAD_MB` (megabytes). */
+  maxDownloadBytes: number;
   /**
    * Whether to register `lever_list_eeo_responses_pii`, which returns EEO answers linked to named
    * candidates. Off unless `LEVER_ENABLE_EEO_PII` is `1`, `true` or `yes`.
    */
   eeoPiiEnabled: boolean;
+  /**
+   * IANA time zone used to read dates without an offset (`2026-03-31` = that whole day there).
+   * Env: `LEVER_TIMEZONE`. Default: the machine's zone. Invalid names fall back to the default.
+   */
+  timeZone: string;
+  /**
+   * Email of the person using this installation, so "my jobs" and "my interviews" can be answered.
+   * Env: `LEVER_USER_EMAIL`. Optional.
+   */
+  userEmail?: string;
+  /**
+   * File to append a JSON-lines record of each tool call to (tool, time, outcome, ids; no personal
+   * data). Env: `LEVER_AUDIT_LOG`. Off when unset.
+   */
+  auditLogPath?: string;
 }
 
 /**
  * Build the server configuration from environment variables, falling back to safe defaults.
  *
- * Invalid values never throw: a non-numeric or non-positive `LEVER_MAX_OUTPUT_CHARS` falls back
- * to the default, and anything other than an explicit truthy word leaves the EEO PII tool off.
+ * Invalid values never throw: a non-numeric or non-positive number falls back to its default, an
+ * unknown time zone falls back to the machine's zone, and anything other than an explicit truthy
+ * word leaves the EEO PII tool off.
  *
  * @param env - Environment to read; defaults to `process.env`.
- * @returns The resolved configuration.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
-  const max = Number(env.LEVER_MAX_OUTPUT_CHARS);
+  const positive = (raw: string | undefined, fallback: number) => {
+    const n = Number(raw);
+    return raw !== undefined && raw.trim() !== "" && Number.isFinite(n) && n > 0 ? n : fallback;
+  };
+  const tz = env.LEVER_TIMEZONE?.trim();
+  const email = env.LEVER_USER_EMAIL?.trim();
+  const audit = env.LEVER_AUDIT_LOG?.trim();
   return {
     baseUrl: (env.LEVER_API_BASE?.trim() || DEFAULT_BASE_URL).replace(/\/+$/, ""),
     keychainService: env.LEVER_KEYCHAIN_SERVICE?.trim() || DEFAULT_KEYCHAIN_SERVICE,
-    maxOutputChars: Number.isFinite(max) && max > 0 ? Math.floor(max) : DEFAULT_MAX_OUTPUT_CHARS,
+    maxOutputChars: Math.floor(positive(env.LEVER_MAX_OUTPUT_CHARS, DEFAULT_MAX_OUTPUT_CHARS)),
+    maxDownloadBytes: Math.floor(positive(env.LEVER_MAX_DOWNLOAD_MB, DEFAULT_MAX_DOWNLOAD_MB) * 1_048_576),
     eeoPiiEnabled: /^(1|true|yes)$/i.test(env.LEVER_ENABLE_EEO_PII?.trim() ?? ""),
+    timeZone: tz && isValidTimeZone(tz) ? tz : systemTimeZone(),
+    userEmail: email || undefined,
+    auditLogPath: audit || undefined,
   };
 }

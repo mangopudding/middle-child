@@ -109,6 +109,16 @@ for (const [kind, rk] of [["resume", "resumes"], ["file", "files"], ["offer", "o
   else results.push({ ok: true, line: `– lever_read_document [${kind}]: skipped, no ${rk} in the ${oppList.length}-opportunity sample` });
 }
 
+// --- identity, summaries, lookups (added in 0.2) ---
+await call("lever_whoami", {});
+await call("lever_pipeline_summary", {});
+await call("lever_stage_durations", {});
+const iso = (t) => new Date(t).toISOString().slice(0, 10);
+await call("lever_list_interviews", { start: iso(now - 60 * DAY), end: iso(now + 60 * DAY), max_opportunities: 50 });
+await call("lever_list_postings", { text: "test", fields: ["text", "state"] }, "[title search + fields]");
+await call("lever_list_users", { name: "a", fields: ["name", "accessRole"] }, "[name search + fields]");
+await call("lever_list_opportunities", { created_at_start: iso(now - 365 * DAY), created_at_end: iso(now), fields: ["name", "stage"] }, "[bare dates + fields]");
+
 // --- audit + EEO ---
 await call("lever_list_audit_events", { limit: 3 });
 await call("lever_list_eeo_responses", { from_date: now - 30 * DAY, to_date: now }, "[30d]");

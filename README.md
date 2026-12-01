@@ -52,10 +52,12 @@ node scripts/smoke.mjs     # spawns the server, lists tools, makes a few calls
 ## Development
 
 ```bash
-npm run check              # type-check, unit tests, build — run before every commit
+npm run check              # type-check, lint (oxlint), unit tests, build — run before every commit
 npm test                   # unit tests (vitest), no network or Keychain access
 npm run test:coverage      # with coverage; thresholds: lines/functions/statements 90%, branches 80%
 npm run test:watch         # re-run on change
+npm run lint               # oxlint (typescript-eslint does not support TypeScript 7)
+npm run docs:check         # rebuilds the end-user guide and fails if the committed copy is stale
 node scripts/live-test.mjs # every tool against the real Lever account; prints structure only, never values
 ```
 
@@ -65,6 +67,10 @@ node scripts/live-test.mjs # every tool against the real Lever account; prints s
 | `src/config.ts` | Environment variables → typed config |
 | `src/server.ts` | MCP server identity, model instructions, tool registration |
 | `src/tools.ts` | All tool definitions (schemas, descriptions, request mapping) |
+| `src/insights.ts` | Server-side summaries: pipeline counts, stage durations, interview filtering |
+| `src/prompts.ts` | MCP prompts (workflow templates) |
+| `src/dates.ts` | Time-zone-aware date parsing for filters |
+| `src/audit.ts` | Optional local audit log |
 | `src/lever.ts` | GET-only Lever client: auth, rate limit, retries, pagination, downloads |
 | `src/format.ts` | Date conversion, result and error formatting |
 | `src/documents.ts` | PDF/DOCX/HTML/text extraction |
@@ -78,18 +84,26 @@ clients, point them at `node /Users/simon/Documents/project-mcp-server-for-lever
 
 | Env var | Default | Purpose |
 |---|---|---|
+| `LEVER_USER_EMAIL` | (unset) | Your Lever email, so "my jobs" / "my interviews" work (`lever_whoami`, `mine=true`) |
+| `LEVER_TIMEZONE` | machine's zone | IANA zone for dates like `2026-03-31` (= that whole day there) |
 | `LEVER_API_BASE` | `https://api.lever.co/v1` | API root |
 | `LEVER_ENABLE_EEO_PII` | off | Registers `lever_list_eeo_responses_pii` (identifiable EEO data) |
-| `LEVER_MAX_OUTPUT_CHARS` | `100000` | Truncates large tool results |
+| `LEVER_MAX_OUTPUT_CHARS` | `100000` | Results above this keep whole records only (always valid JSON) |
+| `LEVER_MAX_DOWNLOAD_MB` | `25` | Largest resume/file/offer download accepted |
+| `LEVER_AUDIT_LOG` | (unset) | Path of a JSON-lines log of tool calls (tool, time, outcome, ids; no personal data) |
 | `LEVER_KEYCHAIN_SERVICE` | `lever-api-key` | Keychain item name |
 
+Set these in the `env` block of `.mcp.json` (or your client's MCP settings), then restart the client.
+
 Rate limiting: a client-side token bucket of 8 req/s with bursts of 15 (Lever allows 10/s, bursts of 20).
-429 and 503 responses are retried with exponential backoff, honouring `Retry-After`.
+429 and 503 responses are retried with exponential backoff, honouring `Retry-After`, within a 90-second
+overall budget per request. The limit is per server process: several Claude sessions each start their own.
 
 ## Tools
 
 | Tool | Endpoint(s) |
 |---|---|
+| `lever_whoami` | `GET /users?email=$LEVER_USER_EMAIL` — who "me" is |
 | `lever_list_opportunities` | `GET /opportunities` (all documented filters; dates accept ISO or epoch ms) |
 | `lever_get_opportunity` | `GET /opportunities/:id` |
 | `lever_list_deleted_opportunities` | `GET /opportunities/deleted` |
@@ -97,6 +111,9 @@ Rate limiting: a client-side token bucket of 8 req/s with bursts of 15 (Lever al
 | `lever_get_opportunity_records` | `GET /opportunities/:id/{interviews,panels,feedback,notes,offers,forms,referrals,resumes,files,file_actions}[/:rid]` |
 | `lever_read_document` | `GET /opportunities/:id/{resumes,files,offers}/:did/download` → text (PDF/DOCX/HTML/text) |
 | `lever_list_deleted_applications` | `GET /applications/deleted` |
+| `lever_pipeline_summary` | Counts per stage, overall and per posting (computed server-side from `/opportunities` + `/stages`) |
+| `lever_stage_durations` | Days spent in each stage, from `stageChanges` history |
+| `lever_list_interviews` | Interviews in a date range across candidates (`/opportunities/:id/interviews` per candidate) |
 | `lever_list_postings` / `lever_get_posting` | `GET /postings`, `/postings/:id` (+ `/apply`, `/users`) |
 | `lever_list_deleted_postings` | `GET /postings/deleted` |
 | `lever_list_requisitions` / `lever_get_requisition` | `GET /requisitions[/:id]` |
@@ -107,6 +124,16 @@ Rate limiting: a client-side token bucket of 8 req/s with bursts of 15 (Lever al
 | `lever_list_eeo_responses_pii` | `GET /eeo/responses/pii`, **only when `LEVER_ENABLE_EEO_PII=true`** |
 
 Deprecated `/candidates/*` and per-application endpoints are deliberately not used.
+
+Most tools accept `fields` to return only some fields. `lever_list_postings` leaves job descriptions out unless
+`include` contains `content`, and also filters by title `text`, `owner_id` and `hiring_manager_id`;
+`lever_list_users` filters by `name`; `lever_list_opportunities` by `owner_id`. Notes marked secret in Lever
+are hidden unless `include_secret_notes` is set.
+
+## Prompts
+
+Ready-made workflows that appear in the client's prompt menu: `monday_briefing`, `interview_prep`,
+`candidate_debrief`, `job_health_check`, `pipeline_report`.
 
 ## Data sensitivity
 

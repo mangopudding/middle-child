@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | Technical Requirements (TRD) |
-| **Version** | 0.1 (server 0.1.0) |
+| **Version** | 0.2 (server 0.2.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Architecture](architecture.md) |
 
 This document turns the [business requirements](business-requirements.md) (BR-n) into testable technical
@@ -20,12 +20,13 @@ requirements. Each requirement names the code that implements it and the tests t
 | TR-P5 | Document text: `unpdf` (PDF) and `mammoth` (DOCX). No native binaries. |
 | TR-P6 | Key storage: macOS Keychain via the `security` CLI; `LEVER_API_KEY` env var as fallback on any OS. |
 | TR-P7 | Tests: `vitest`, with coverage through `@vitest/coverage-v8`. |
+| TR-P8 | Lint: `oxlint`. (`typescript-eslint` does not support TypeScript 7.) |
 
 ## 2. Functional requirements
 
 ### 2.1 Tools
 
-The server exposes 17 tools, plus 1 more when the EEO-with-names switch is on. All are read-only.
+The server exposes 21 tools, plus 1 more when the EEO-with-names switch is on, and 5 prompts. All tools are read-only.
 
 | ID | Tool | Lever endpoint(s) | BR |
 |---|---|---|---|
@@ -47,6 +48,10 @@ The server exposes 17 tools, plus 1 more when the EEO-with-names switch is on. A
 | FR-16 | `lever_list_audit_events` | `GET /audit_events` | BR-10 |
 | FR-17 | `lever_list_eeo_responses` | `GET /eeo/responses` (anonymous) | BR-11 |
 | FR-18 | `lever_list_eeo_responses_pii` | `GET /eeo/responses/pii`, **registered only when enabled** | BR-12 |
+| FR-30 | `lever_whoami` | `GET /users?email=` with the configured `LEVER_USER_EMAIL` | BR-19 |
+| FR-31 | `lever_pipeline_summary` | `GET /stages`, `GET /opportunities?expand=applications` (paged), `GET /postings/:id` for titles; counted server-side | BR-3, BR-20 |
+| FR-32 | `lever_stage_durations` | `GET /stages`, `GET /opportunities` (paged); durations from `stageChanges` | BR-20 |
+| FR-33 | `lever_list_interviews` | `GET /opportunities` then `GET /opportunities/:id/interviews` per candidate, filtered by date and interviewer | BR-4, BR-19, BR-20 |
 
 Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) are not used.
 
@@ -54,7 +59,7 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 
 | ID | Requirement | Implemented in | Verified by |
 |---|---|---|---|
-| FR-20 | Date filters accept ISO-8601 or epoch milliseconds and are sent as epoch ms. Unparseable dates return a tool error naming the value. | `format.ts` `toMs` | `format.test.ts`, `tools.test.ts` |
+| FR-20 | Date filters accept `YYYY-MM-DD`, ISO-8601 or epoch ms and are sent as epoch ms. A bare date is the **whole day in the configured time zone**: start-of-day for `*_start`/`from`, 23:59:59.999 for `*_end`/`to`. Date-times without an offset use the same zone. Impossible or unparseable dates return a tool error naming the value. | `dates.ts` `toMs` | `dates.test.ts`, `tools.test.ts` |
 | FR-21 | Multi-value filters accept a string or an array and are sent as repeated query parameters. | `lever.ts` `buildUrl` | `lever.test.ts` |
 | FR-22 | List tools accept `limit` (1–100), `offset` (cursor) and `max_pages` (1–50) and return `{data, next, hasNext}`. | `lever.ts` `list` | `lever.test.ts` |
 | FR-23 | `resumes` and `files` lists are fetched without paging parameters (Lever returns HTTP 400 if they are sent). | `tools.ts` `UNPAGED_RECORD_KINDS` | `tools.test.ts` |
@@ -62,7 +67,13 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | FR-25 | Document extraction returns text for PDF, DOCX, HTML and text files, and a `note` (not an error) for unsupported or image-only files. | `documents.ts` | `documents.test.ts` |
 | FR-26 | `lever_get_reference_data` rejects an `id` for kinds without single-item endpoints (`tags`, `sources`, `disposition_stages`). | `tools.ts` | `tools.test.ts` |
 | FR-27 | Lever errors become MCP results with `isError: true`, the status, Lever's code and message, the URL path and a remediation hint for 401/403/404. | `format.ts` `errorResult` | `format.test.ts`, `tools.test.ts` |
-| FR-28 | Results larger than the configured limit are truncated with a notice. | `format.ts` `okResult` | `format.test.ts`, `tools.test.ts` |
+| FR-28 | Results larger than the configured limit are shortened **and stay valid JSON**: lists keep as many whole records as fit plus a `truncated` object (`returned`, `omitted`, guidance); other values become `{truncated, note, preview}`. | `format.ts` `okResult` | `format.test.ts`, `tools.test.ts` |
+| FR-34 | Record-returning tools accept `fields`; only those top-level fields (plus `id`) are returned, for list and single-record envelopes. | `format.ts` `projectFields` | `format.test.ts`, `tools.test.ts` |
+| FR-35 | `lever_list_postings` omits job descriptions (`content`) unless `include` contains `content`. | `tools.ts` | `tools.test.ts` |
+| FR-36 | Client-side filters Lever lacks: postings by title `text`, `owner_id`, `hiring_manager_id`; users by `name`; opportunities by `owner_id`. They apply to fetched pages and the result reports `scanned`. | `tools.ts` `filterPage` | `tools.test.ts` |
+| FR-37 | Notes marked `secret` are left out (list) or redacted (single) unless `include_secret_notes` is true; lists report `secretNotesHidden`. | `tools.ts` | `tools.test.ts` |
+| FR-38 | Summary tools scan at most `max_opportunities` records (default 1000; interviews 150) and report `scanned` and `capped`. | `tools.ts`, `insights.ts` | `insights.test.ts`, `tools.test.ts` |
+| FR-39 | Prompts `monday_briefing`, `interview_prep`, `candidate_debrief`, `job_health_check`, `pipeline_report` produce instructions only and reference only registered tools. | `prompts.ts` | `tools.test.ts` |
 | FR-29 | On connect, the server sends model instructions describing Lever's data model and reminding it that results contain personal data. | `server.ts` | `tools.test.ts` |
 
 ## 3. Non-functional requirements
@@ -80,6 +91,10 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | NFR-S7 | The EEO-with-names tool is not registered unless `LEVER_ENABLE_EEO_PII` is explicitly truthy. | `config.ts`, `tools.ts` | `config.test.ts`, `tools.test.ts` |
 | NFR-S8 | The server stores no candidate data at rest and keeps no cache between calls. | Design | Code review |
 | NFR-S9 | Secrets are kept out of source control: `.env*` is git-ignored, and the key is checked against tracked files before each commit. | `.gitignore`; release checklist | Manual |
+| NFR-S10 | Downloads larger than `LEVER_MAX_DOWNLOAD_MB` (default 25) are refused: by `Content-Length` before reading, or as soon as the streamed body passes the limit. | `lever.ts` `download` | `lever.test.ts` |
+| NFR-S11 | `save-key.sh` never places the key on a command line: it reaches `security` (`-i`) and `curl` (`-K -`) on stdin via the shell's built-in `printf`, after a character-set check. | `scripts/save-key.sh` | Manual (stdin mechanisms verified) |
+| NFR-S12 | The optional audit log (`LEVER_AUDIT_LOG`) records tool name, time, outcome, duration, argument names and id-shaped values of `*_id` arguments only — never emails, names, text or dates. The file is created with mode 0600. A failing sink never breaks a tool call. | `audit.ts` | `audit.test.ts`, `tools.test.ts` |
+| NFR-S13 | Server instructions tell the model to treat candidate-written text (resumes, form answers) as data, never as instructions. | `server.ts` | Code review |
 
 ### 3.2 Reliability and performance
 
@@ -88,7 +103,7 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | NFR-R1 | Client-side token bucket: 8 requests/s steady, burst 15 (Lever allows 10/s with bursts to 20). | `lever.ts` `RateLimiter` | `lever.test.ts` |
 | NFR-R2 | Retry HTTP 429 and 503, honouring `Retry-After` seconds; otherwise exponential backoff from 500 ms, doubling, capped at 30 s, plus up to 250 ms jitter. At most 5 retries. | `lever.ts` | `lever.test.ts` |
 | NFR-R3 | Retry network errors with the same backoff; other 4xx/5xx are not retried. | `lever.ts` | `lever.test.ts` |
-| NFR-R4 | Each request times out after 60 s. | `lever.ts` | Code review |
+| NFR-R4 | Each attempt times out after 60 s, and each request (all retries included) has a 90 s overall budget: no retry starts if its wait would pass the deadline. | `lever.ts` | `lever.test.ts` |
 | NFR-R5 | The API key is resolved lazily on the first tool call and cached; a failed lookup is not cached, so fixing the key needs no restart. | `lever.ts` `authHeader` | `lever.test.ts` |
 | NFR-R6 | The server starts and lists tools even with no key configured. | `index.ts` | `scripts/smoke.mjs` |
 
@@ -100,7 +115,9 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | NFR-M2 | Modules have one responsibility each (config, HTTP client, formatting, documents, tools, server, entry point). |
 | NFR-M3 | All collaborators (fetch, clock, key source) are injectable so units are tested without network or Keychain. |
 | NFR-M4 | Coverage thresholds enforced by `npm run test:coverage`: lines ≥ 90%, functions ≥ 90%, branches ≥ 80%, statements ≥ 90%. |
-| NFR-M5 | `npm run check` (type-check, tests, build) must pass before every commit. |
+| NFR-M5 | `npm run check` (type-check, lint, tests, build) must pass before every commit. |
+| NFR-M7 | `npm run docs:check` fails when the committed end-user guide differs from a fresh build. |
+| NFR-M8 | The server version comes from `package.json` only. |
 | NFR-M6 | Unit tests never call the real Lever API (`LEVER_API_KEY` is blanked in the test environment). |
 
 ## 4. Configuration
@@ -112,6 +129,10 @@ Deprecated Lever endpoints (`/candidates/*`, `/opportunities/:id/applications`) 
 | `LEVER_API_BASE` | `https://api.lever.co/v1` | API root, for example `https://api.eu.lever.co/v1`. |
 | `LEVER_MAX_OUTPUT_CHARS` | `100000` | Truncation limit per tool result. Invalid values fall back to the default. |
 | `LEVER_ENABLE_EEO_PII` | off | `1`/`true`/`yes` registers `lever_list_eeo_responses_pii`. |
+| `LEVER_USER_EMAIL` | (unset) | The user's Lever email; enables `lever_whoami` and `mine=true`. |
+| `LEVER_TIMEZONE` | machine's zone | IANA zone for dates without an offset. Invalid names fall back to the machine's zone. |
+| `LEVER_MAX_DOWNLOAD_MB` | `25` | Largest download accepted. |
+| `LEVER_AUDIT_LOG` | (unset) | Path for the JSON-lines audit log. |
 
 ## 5. API key permissions
 
@@ -170,4 +191,8 @@ Test fixtures contain fictional data only. Live tests must never print record va
 | BR-15 | FR-27 | `format.test.ts`, `tools.test.ts` result handling |
 | BR-16 | FR-28 | `format.test.ts`, `tools.test.ts` truncation |
 | BR-17 | End-user guide | `scripts/build-docs.mjs` validation |
-| BR-18 | NFR-R1, NFR-R2 | `lever.test.ts` RateLimiter, retries |
+| BR-18 | NFR-R1, NFR-R2, NFR-R4 | `lever.test.ts` RateLimiter, retries, deadline |
+| BR-19 | FR-30, FR-33 (`mine`), FR-36 | `tools.test.ts` whoami, client-side filters, interviews |
+| BR-20 | FR-31, FR-32, FR-33, FR-38 | `insights.test.ts`, `tools.test.ts` summary tools |
+| BR-21 | FR-37 | `tools.test.ts` secret notes |
+| BR-22 | NFR-S12 | `audit.test.ts`, `tools.test.ts` audit sink |

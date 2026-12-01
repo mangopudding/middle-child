@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { LeverApiError } from "../src/lever.js";
 import { SERVER_INSTRUCTIONS, SERVER_NAME } from "../src/server.js";
+import type { ToolOptions } from "../src/tools.js";
 import { connect, StubLever } from "./helpers.js";
 
 const OPP = "0f6c8f1e-1111-4a5b-9c2d-123456789abc";
@@ -14,9 +15,9 @@ const T1 = Date.UTC(2026, 0, 15);
 
 let ctx: Awaited<ReturnType<typeof connect>>;
 let lever: StubLever;
-async function setup(options = {}) {
+async function setup(options: ToolOptions = {}) {
   lever = new StubLever();
-  ctx = await connect(lever, options);
+  ctx = await connect(lever, { timeZone: "America/Denver", ...options });
   return ctx;
 }
 afterEach(async () => ctx?.close());
@@ -28,10 +29,10 @@ describe("server", () => {
     expect(ctx.client.getInstructions()).toBe(SERVER_INSTRUCTIONS);
   });
 
-  it("registers 17 tools, all annotated read-only and non-destructive", async () => {
+  it("registers 21 tools, all annotated read-only and non-destructive", async () => {
     await setup();
     const { tools } = await ctx.client.listTools();
-    expect(tools).toHaveLength(17);
+    expect(tools).toHaveLength(21);
     for (const t of tools) {
       expect(t.name).toMatch(/^lever_/);
       expect(t.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, idempotentHint: true });
@@ -43,14 +44,17 @@ describe("server", () => {
   it("adds the EEO PII tool only when enabled", async () => {
     await setup({ eeoPiiEnabled: true });
     const { tools } = await ctx.client.listTools();
-    expect(tools).toHaveLength(18);
+    expect(tools).toHaveLength(22);
     expect(tools.map((t) => t.name)).toContain("lever_list_eeo_responses_pii");
   });
 
   it("no tool name suggests a write operation", async () => {
     await setup({ eeoPiiEnabled: true });
     const { tools } = await ctx.client.listTools();
-    for (const t of tools) expect(t.name).toMatch(/^lever_(get|list|read)_/);
+    for (const t of tools) {
+      expect(t.name).toMatch(/^lever_/);
+      expect(t.name).not.toMatch(/_(create|update|delete|add|remove|move|archive|send|set|post|put|patch|write|edit)(_|$)/);
+    }
   });
 });
 
@@ -94,7 +98,8 @@ describe("result handling", () => {
     lever.respond = () => ({ data: [{ text: "x".repeat(1000) }] });
     const r = await ctx.call("lever_list_postings");
     expect(r.isError).toBeFalsy();
-    expect(ctx.text(r)).toMatch(/truncated at 200 chars/);
+    expect(ctx.text(r).length).toBeLessThanOrEqual(200);
+    expect(JSON.parse(ctx.text(r))).toMatchObject({ truncated: true });
   });
 });
 
@@ -327,5 +332,313 @@ describe("audit and EEO", () => {
     await setup({ eeoPiiEnabled: true });
     await ctx.json("lever_list_eeo_responses_pii", { created_at_start: T0, expand: ["contact"], limit: 2 });
     expect(lever.only()).toMatchObject({ method: "list", path: "/eeo/responses/pii", query: { created_at_start: T0, expand: ["contact"], limit: 2 } });
+  });
+});
+
+describe("dates in tools", () => {
+  it("expands bare dates to whole days in the configured zone", async () => {
+    await setup({ timeZone: "America/Denver" });
+    await ctx.json("lever_list_opportunities", { created_at_start: "2026-01-15", created_at_end: "2026-01-15" });
+    expect(lever.only().query).toMatchObject({
+      created_at_start: Date.UTC(2026, 0, 15, 7),
+      created_at_end: Date.UTC(2026, 0, 16, 6, 59, 59, 999),
+    });
+  });
+});
+
+describe("fields", () => {
+  it("projects list records", async () => {
+    await setup();
+    lever.respond = () => ({ data: [{ id: "o1", name: "A", emails: ["a@x"], phones: [] }], hasNext: false });
+    const r = await ctx.json("lever_list_opportunities", { fields: ["name"] });
+    expect(r.data).toEqual([{ id: "o1", name: "A" }]);
+  });
+  it("projects single-record envelopes", async () => {
+    await setup();
+    lever.respond = () => ({ data: { id: "u1", name: "B", email: "b@x", photo: "…" } });
+    expect(await ctx.json("lever_get_user", { user_id: "u1", fields: ["name"] })).toEqual({ data: { id: "u1", name: "B" } });
+  });
+});
+
+describe("lever_whoami", () => {
+  it("explains when no user email is configured", async () => {
+    await setup();
+    const r = await ctx.json("lever_whoami");
+    expect(r).toMatchObject({ configured: false });
+    expect(lever.calls).toHaveLength(0);
+  });
+  it("returns the configured user's key fields", async () => {
+    await setup({ userEmail: "me@x.com" });
+    lever.respond = () => ({ data: [{ id: "u1", name: "Me", email: "me@x.com", accessRole: "admin", photo: "p", linkedContactIds: [] }] });
+    expect(await ctx.json("lever_whoami")).toEqual({ configured: true, user: { id: "u1", name: "Me", email: "me@x.com", accessRole: "admin" } });
+    expect(lever.only()).toMatchObject({ path: "/users", query: { email: "me@x.com", limit: 1 } });
+  });
+  it("says when the email matches no user", async () => {
+    await setup({ userEmail: "ghost@x.com" });
+    expect(await ctx.json("lever_whoami")).toMatchObject({ configured: true, user: null });
+  });
+});
+
+describe("client-side filters", () => {
+  it("lever_list_opportunities owner_id keeps matching owners (id or expanded)", async () => {
+    await setup();
+    lever.respond = () => ({ data: [{ id: "1", owner: "u1" }, { id: "2", owner: { id: "u1" } }, { id: "3", owner: "u2" }], hasNext: true, next: "c" });
+    const r = await ctx.json("lever_list_opportunities", { owner_id: "u1" });
+    expect(r.data.map((o: { id: string }) => o.id)).toEqual(["1", "2"]);
+    expect(r).toMatchObject({ scanned: 3, hasNext: true, next: "c" });
+    expect(lever.only().query?.owner_id).toBeUndefined();
+  });
+
+  it("lever_list_postings drops descriptions unless content is requested, and filters by title, owner and hiring manager", async () => {
+    await setup();
+    const postings = [
+      { id: "p1", text: "Senior Data Engineer", owner: "u1", hiringManager: "h1", content: { description: "long" } },
+      { id: "p2", text: "Designer", owner: "u1", hiringManager: "h2", content: {} },
+      { id: "p3", text: "Data Analyst", owner: "u2", hiringManager: "h1", content: {} },
+    ];
+    lever.respond = () => ({ data: postings, hasNext: false });
+    const all = await ctx.json("lever_list_postings");
+    expect(all.data.every((p: object) => !("content" in p))).toBe(true);
+    const withContent = await ctx.json("lever_list_postings", { include: ["content"] });
+    expect(withContent.data[0].content).toEqual({ description: "long" });
+    const r = await ctx.json("lever_list_postings", { text: "data", hiring_manager_id: "h1", owner_id: "u1" });
+    expect(r.data.map((p: { id: string }) => p.id)).toEqual(["p1"]);
+    expect(r.scanned).toBe(3);
+  });
+
+  it("lever_list_users name filter", async () => {
+    await setup();
+    lever.respond = () => ({ data: [{ id: "1", name: "Priya Shah" }, { id: "2", name: "Sam Lee" }, { id: "3" }] });
+    const r = await ctx.json("lever_list_users", { name: "priya" });
+    expect(r.data).toEqual([{ id: "1", name: "Priya Shah" }]);
+  });
+});
+
+describe("secret notes", () => {
+  const notes = { data: [{ id: "n1", value: "ok" }, { id: "n2", value: "private", secret: true }], hasNext: false };
+
+  it("hides secret notes by default and says how many", async () => {
+    await setup();
+    lever.respond = () => notes;
+    const r = await ctx.json("lever_get_opportunity_records", { opportunity_id: OPP, kind: "notes" });
+    expect(r.data).toEqual([{ id: "n1", value: "ok" }]);
+    expect(r.secretNotesHidden).toBe(1);
+  });
+
+  it("includes them when asked", async () => {
+    await setup();
+    lever.respond = () => notes;
+    const r = await ctx.json("lever_get_opportunity_records", { opportunity_id: OPP, kind: "notes", include_secret_notes: true });
+    expect(r.data).toHaveLength(2);
+    expect(r.secretNotesHidden).toBeUndefined();
+  });
+
+  it("hides a single secret note's content", async () => {
+    await setup();
+    lever.respond = () => ({ data: { id: "n2", value: "private", secret: true } });
+    const r = await ctx.json("lever_get_opportunity_records", { opportunity_id: OPP, kind: "notes", record_id: "n2" });
+    expect(r.data).toEqual({ id: "n2", secret: true, hidden: true });
+    expect(JSON.stringify(r)).not.toContain("private");
+  });
+
+  it("does not filter other record kinds", async () => {
+    await setup();
+    lever.respond = () => ({ data: [{ id: "f1", secret: true }] });
+    const r = await ctx.json("lever_get_opportunity_records", { opportunity_id: OPP, kind: "feedback" });
+    expect(r.data).toHaveLength(1);
+  });
+});
+
+describe("summary tools", () => {
+  const DAY = 86_400_000;
+  const NOW = Date.UTC(2026, 5, 1);
+  const routes = (extra: Record<string, unknown> = {}) => (c: { path: string; query?: Record<string, unknown> }) => {
+    if (c.path in extra) return extra[c.path];
+    if (c.path === "/stages") return { data: [{ id: "s1", text: "Applied" }, { id: "s2", text: "Screen" }], hasNext: false };
+    if (c.path === "/opportunities")
+      return {
+        data: [
+          { id: "o1", name: "Ann", stage: "s1", applications: [{ posting: "p1" }], stageChanges: [{ toStageId: "s1", updatedAt: NOW - 3 * DAY }] },
+          { id: "o2", name: "Ben", stage: "s2", applications: [{ posting: "p1" }], stageChanges: [{ toStageId: "s1", updatedAt: NOW - 10 * DAY }, { toStageId: "s2", updatedAt: NOW - 4 * DAY }] },
+        ],
+        hasNext: false,
+      };
+    if (c.path === "/postings/p1") return { data: { id: "p1", text: "Data Engineer" } };
+    return { data: [], hasNext: false };
+  };
+
+  it("lever_pipeline_summary counts by stage and posting with titles", async () => {
+    await setup();
+    lever.respond = routes();
+    const r = await ctx.json("lever_pipeline_summary", { posting_id: "p1" });
+    expect(r).toMatchObject({ scanned: 2, capped: false, opportunities: 2 });
+    expect(r.byStage).toEqual([
+      { stageId: "s1", stage: "Applied", count: 1 },
+      { stageId: "s2", stage: "Screen", count: 1 },
+    ]);
+    expect(r.byPosting).toEqual([{ postingId: "p1", title: "Data Engineer", total: 2, byStage: { Applied: 1, Screen: 1 } }]);
+    const opp = lever.calls.find((c) => c.path === "/opportunities");
+    expect(opp).toMatchObject({ query: { posting_id: "p1", archived: false, expand: ["applications"], limit: 100 }, maxPages: 10 });
+  });
+
+  it("lever_pipeline_summary reports the cap and survives a missing posting title", async () => {
+    await setup();
+    lever.respond = routes({
+      "/opportunities": { data: [{ id: "o1", stage: "s1", applications: [{ posting: "p9" }] }, { id: "o2", stage: "s1" }], hasNext: true, next: "c" },
+      "/postings/p9": undefined,
+    });
+    const orig = lever.respond;
+    lever.respond = (c) => {
+      if (c.path === "/postings/p9") throw new Error("gone");
+      return orig(c);
+    };
+    const r = await ctx.json("lever_pipeline_summary", { max_opportunities: 1 });
+    expect(r).toMatchObject({ scanned: 1, capped: true });
+    expect(r.byPosting[0]).toMatchObject({ postingId: "p9", title: "Posting p9" });
+  });
+
+  it("lever_stage_durations computes days per stage", async () => {
+    await setup({ now: () => NOW });
+    lever.respond = routes();
+    const r = await ctx.json("lever_stage_durations", { created_at_start: "2026-01-01" });
+    expect(r.stages).toEqual([
+      expect.objectContaining({ stage: "Applied", completed: 1, avgDays: 6, current: 1, currentAvgDays: 3 }),
+      expect.objectContaining({ stage: "Screen", completed: 0, current: 1, currentAvgDays: 4 }),
+    ]);
+    expect(lever.calls.find((c) => c.path === "/opportunities")?.query).toMatchObject({ created_at_start: Date.UTC(2026, 0, 1, 7) });
+  });
+
+  describe("lever_list_interviews", () => {
+    const interviews = {
+      "/opportunities/o1/interviews": {
+        data: [
+          { id: "i1", subject: "Screen", date: Date.UTC(2026, 0, 15, 17), duration: 30, interviewers: [{ name: "Me", email: "me@x.com" }] },
+          { id: "i2", subject: "Old", date: Date.UTC(2025, 11, 1), interviewers: [{ email: "me@x.com" }] },
+        ],
+      },
+      "/opportunities/o2/interviews": {
+        data: [
+          { id: "i3", subject: "Onsite", date: Date.UTC(2026, 0, 15, 15), interviewers: [{ name: "Other", email: "o@x.com" }] },
+          { id: "i4", subject: "Cancelled", date: Date.UTC(2026, 0, 15, 16), canceledAt: 1, interviewers: [{ email: "me@x.com" }] },
+        ],
+      },
+    };
+
+    it("finds interviews in the window across candidates, sorted, without cancelled ones", async () => {
+      await setup();
+      lever.respond = routes(interviews);
+      const r = await ctx.json("lever_list_interviews", { start: "2026-01-15", end: "2026-01-15" });
+      expect(r.scannedOpportunities).toBe(2);
+      expect(r.interviews.map((i: { id: string }) => i.id)).toEqual(["i3", "i1"]);
+      expect(r.interviews[1]).toMatchObject({
+        opportunityId: "o1",
+        candidate: "Ann",
+        subject: "Screen",
+        start: "2026-01-15T17:00:00.000Z",
+        durationMinutes: 30,
+        canceled: false,
+        interviewers: [{ name: "Me", email: "me@x.com" }],
+      });
+      expect(lever.calls.find((c) => c.path === "/opportunities")?.query).toMatchObject({ archived: false, limit: 100 });
+    });
+
+    it("mine=true uses the configured email", async () => {
+      await setup({ userEmail: "me@x.com" });
+      lever.respond = routes(interviews);
+      const r = await ctx.json("lever_list_interviews", { start: "2026-01-01", end: "2026-01-31", mine: true, include_canceled: true });
+      expect(r.interviews.map((i: { id: string }) => i.id)).toEqual(["i4", "i1"]);
+    });
+
+    it("mine=true without a configured email is an error", async () => {
+      await setup();
+      const r = await ctx.call("lever_list_interviews", { start: "2026-01-01", end: "2026-01-31", mine: true });
+      expect(r.isError).toBe(true);
+      expect(ctx.text(r)).toMatch(/LEVER_USER_EMAIL/);
+    });
+
+    it("include_archived scans archived candidates too", async () => {
+      await setup();
+      lever.respond = routes(interviews);
+      await ctx.json("lever_list_interviews", { start: "2026-01-01", end: "2026-01-31", include_archived: true, interviewer_email: "o@x.com" });
+      expect(lever.calls.find((c) => c.path === "/opportunities")?.query?.archived).toBeUndefined();
+    });
+
+    it("requires both bounds", async () => {
+      await setup();
+      const r = await ctx.call("lever_list_interviews", { start: "", end: "2026-01-31" });
+      expect(r.isError).toBe(true);
+    });
+  });
+});
+
+describe("audit sink", () => {
+  it("records each call with ids only, and survives a failing sink", async () => {
+    const entries: unknown[] = [];
+    await setup({ audit: (e) => void entries.push(e) });
+    await ctx.json("lever_list_opportunities", { email: "secret@x.com", posting_id: "p1" });
+    await ctx.call("lever_get_opportunity", { opportunity_id: OPP });
+    lever.respond = () => {
+      throw new LeverApiError(404, "NotFound", "nope", "/v1/x");
+    };
+    await ctx.call("lever_get_user", { user_id: "u1" });
+    expect(entries).toEqual([
+      expect.objectContaining({ tool: "lever_list_opportunities", ok: true, args: ["email", "posting_id"], ids: { posting_id: "p1" } }),
+      expect.objectContaining({ tool: "lever_get_opportunity", ok: true, ids: { opportunity_id: OPP } }),
+      expect.objectContaining({ tool: "lever_get_user", ok: false, ids: { user_id: "u1" } }),
+    ]);
+    expect(JSON.stringify(entries)).not.toContain("secret@x.com");
+  });
+
+  it("a throwing sink never breaks the tool", async () => {
+    await setup({
+      audit: () => {
+        throw new Error("disk full");
+      },
+    });
+    const r = await ctx.call("lever_list_postings");
+    expect(r.isError).toBeFalsy();
+  });
+});
+
+describe("prompts", () => {
+  it("lists the workflow prompts", async () => {
+    await setup();
+    const { prompts } = await ctx.client.listPrompts();
+    expect(prompts.map((p) => p.name).sort()).toEqual(["candidate_debrief", "interview_prep", "job_health_check", "monday_briefing", "pipeline_report"]);
+  });
+
+  it("fills in arguments", async () => {
+    await setup();
+    const r = await ctx.client.getPrompt({ name: "interview_prep", arguments: { candidate: "ann@example.com" } });
+    const msg = r.messages[0];
+    expect(msg.role).toBe("user");
+    expect((msg.content as { text: string }).text).toMatch(/interview with ann@example\.com/);
+  });
+
+  it("supports optional arguments", async () => {
+    await setup();
+    const all = await ctx.client.getPrompt({ name: "pipeline_report", arguments: {} });
+    expect((all.messages[0].content as { text: string }).text).toMatch(/all published jobs/);
+    const one = await ctx.client.getPrompt({ name: "pipeline_report", arguments: { job: "Data Engineer" } });
+    expect((one.messages[0].content as { text: string }).text).toMatch(/"Data Engineer"/);
+    const brief = await ctx.client.getPrompt({ name: "monday_briefing" });
+    expect((brief.messages[0].content as { text: string }).text).toMatch(/lever_whoami/);
+  });
+
+  it("every prompt only refers to tools that exist", async () => {
+    await setup();
+    const names = new Set((await ctx.client.listTools()).tools.map((t) => t.name));
+    const { PROMPTS } = await import("../src/prompts.js");
+    for (const p of PROMPTS) {
+      for (const ref of p.text({ candidate: "x", job: "y" }).match(/lever_[a-z_]+/g) ?? []) expect(names).toContain(ref);
+    }
+  });
+});
+
+describe("server version", () => {
+  it("comes from package.json", async () => {
+    await setup();
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    expect(ctx.client.getServerVersion()?.version).toBe(pkg.version);
   });
 });

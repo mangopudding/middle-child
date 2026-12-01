@@ -5,7 +5,9 @@
 #
 # Why a dialog: the interactive `security ... -w` prompt silently truncates at 128 chars (Lever keys
 # can be ~645), and clipboard-based one-liners break when copying the command replaces the key.
-# The key is never printed; only its length and Lever's HTTP status are shown.
+# The key is never printed; only its length and Lever's HTTP status are shown. It is also never
+# passed as a command-line argument (which other processes could see in `ps`): it goes to
+# `security` and `curl` on standard input, via the shell's built-in printf.
 set -euo pipefail
 
 SERVICE="${LEVER_KEYCHAIN_SERVICE:-lever-api-key}"
@@ -29,16 +31,29 @@ KEY="$(printf '%s' "$KEY" | tr -d '\r\n')"
 if [ -z "$KEY" ]; then
   echo "Cancelled or nothing entered. Nothing saved." >&2; exit 1
 fi
-case "$KEY" in
-  *[[:space:]]*|*security*|*pbpaste*|*'$('*)
-    echo "That doesn't look like an API key (it contains spaces or command text). Nothing saved." >&2
-    exit 1 ;;
-esac
+# Lever keys use URL-safe/base64 characters only. Checking this also makes the key safe to quote
+# inside the commands sent to `security -i` and `curl -K` below.
+if ! [[ "$KEY" =~ ^[A-Za-z0-9._~+/=-]+$ ]]; then
+  echo "That doesn't look like an API key (it contains spaces, quotes or other unexpected characters). Nothing saved." >&2
+  exit 1
+fi
+if [[ ! "$SERVICE" =~ ^[A-Za-z0-9._-]+$ ]]; then
+  echo "LEVER_KEYCHAIN_SERVICE may only contain letters, digits, dot, underscore and hyphen." >&2
+  exit 1
+fi
 
-security add-generic-password -U -a "$USER" -s "$SERVICE" -w "$KEY"
+# `security -i` reads commands from stdin, so the key never appears in the process list.
+printf 'add-generic-password -U -a "%s" -s "%s" -w "%s"\n' "$USER" "$SERVICE" "$KEY" | security -i >/dev/null
+stored="$(security find-generic-password -s "$SERVICE" -w 2>/dev/null | tr -d '\n' | wc -c | tr -d ' ')"
+if [ "$stored" != "${#KEY}" ]; then
+  echo "The Keychain did not store the full key (expected ${#KEY} chars, found ${stored:-0})." >&2
+  exit 1
+fi
 echo "Saved to Keychain item '$SERVICE' (${#KEY} chars)."
 
-code=$(curl -s -o /dev/null -w '%{http_code}' -u "$KEY:" "https://api.lever.co/v1/postings?limit=1")
+# curl reads its credentials from a config on stdin (-K -), again keeping the key out of `ps`.
+BASE="${LEVER_API_BASE:-https://api.lever.co/v1}"
+code=$(printf 'user = "%s:"\n' "$KEY" | curl -s -o /dev/null -w '%{http_code}' -K - "${BASE%/}/postings?limit=1")
 case "$code" in
   200) echo "Lever check: 200 OK, key works." ;;
   401|403) echo "Lever check: $code, Lever rejected the key (wrong value, or missing permissions)."; exit 2 ;;

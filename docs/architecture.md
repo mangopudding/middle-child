@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | Technical design / architecture |
-| **Version** | 0.1 (server 0.1.0) |
+| **Version** | 0.2 (server 0.2.0) |
 | **Related** | [Business Requirements](business-requirements.md) · [Technical Requirements](technical-requirements.md) |
 
 ## 1. Overview
@@ -48,15 +48,24 @@ flowchart TB
     config["config.ts<br/>env → ServerConfig"]
     server["server.ts<br/>createServer()"]
     tools["tools.ts<br/>registerTools()"]
-    format["format.ts<br/>toMs · okResult · errorResult"]
+    prompts["prompts.ts<br/>registerPrompts()"]
+    insights["insights.ts<br/>pipeline · stage durations · interviews"]
+    dates["dates.ts<br/>toMs (time-zone aware)"]
+    format["format.ts<br/>fields · okResult · errorResult"]
+    audit["audit.ts<br/>audit entries · file sink"]
     documents["documents.ts<br/>extractDocumentText()"]
     lever["lever.ts<br/>LeverClient · RateLimiter · resolveApiKey"]
   end
   index --> config
   index --> lever
   index --> server
+  index --> audit
   server --> tools
+  server --> prompts
   tools --> format
+  tools --> dates
+  tools --> insights
+  tools --> audit
   tools --> documents
   tools -. depends on interface .-> reader[[LeverReader]]
   lever -- implements --> reader
@@ -67,11 +76,15 @@ flowchart TB
 |---|---|---|
 | `index.ts` | Wire configuration, client and server; connect stdio. The only module with side effects at import. | (none) |
 | `config.ts` | Read environment variables once into a typed `ServerConfig` with safe defaults. | `loadConfig`, defaults |
-| `server.ts` | Create the `McpServer` with name, version and model instructions; register tools. | `createServer`, `SERVER_INSTRUCTIONS` |
-| `tools.ts` | Define all tools: schemas, descriptions, annotations, argument → request mapping. | `registerTools`, `ID_PATTERN`, kind tables |
-| `format.ts` | Convert dates; wrap results and errors as MCP `CallToolResult`. | `toMs`, `okResult`, `errorResult` |
+| `server.ts` | Create the `McpServer` with name, version (from package.json) and model instructions; register tools and prompts. | `createServer`, `SERVER_INSTRUCTIONS` |
+| `tools.ts` | Define all tools: schemas, descriptions, annotations, argument → request mapping, client-side filters, audit hook. | `registerTools`, `ID_PATTERN`, kind tables |
+| `prompts.ts` | Workflow prompts shown in the client's prompt menu. | `registerPrompts`, `PROMPTS` |
+| `insights.ts` | Pure functions that summarize many records: counts by stage/posting, stage durations, interview filtering. | `summarizePipeline`, `summarizeStageDurations`, `filterInterviews` |
+| `dates.ts` | Turn user dates into epoch ms in the configured time zone, with whole-day bounds. | `toMs`, `zonedTimeToEpochMs` |
+| `format.ts` | Field selection; size-bounded, always-valid JSON results; error results with hints. | `projectFields`, `okResult`, `errorResult` |
+| `audit.ts` | Optional JSON-lines record of tool calls (ids only). | `auditEntry`, `fileAuditSink` |
 | `documents.ts` | Detect file type from bytes and headers; extract text from PDF, DOCX, HTML and text. | `extractDocumentText`, `detectKind` |
-| `lever.ts` | GET-only HTTP client with auth, rate limiting, retries, pagination and downloads. | `LeverClient`, `LeverReader`, `LeverApiError` |
+| `lever.ts` | GET-only HTTP client with auth, rate limiting, deadline-bounded retries, pagination and size-capped downloads. | `LeverClient`, `LeverReader`, `LeverApiError`, `DownloadTooLargeError` |
 
 **Dependency rule.** `tools.ts` depends on the `LeverReader` *interface*, not the `LeverClient` class. That
 is what lets the whole tool layer run in tests against a recording stub, and it keeps the read-only surface
@@ -91,7 +104,7 @@ sequenceDiagram
 
   C->>T: tools/call lever_list_opportunities {email, created_at_start: "2026-01-01"}
   T->>T: zod validates arguments (SDK)
-  T->>F: toMs("2026-01-01") → 1767225600000
+  T->>T: toMs("2026-01-01", "start", tz) → start of that day in LEVER_TIMEZONE
   T->>L: list("/opportunities", query, maxPages)
   L->>L: resolve API key (first call only, cached)
   loop each page (≤ max_pages)
@@ -99,7 +112,7 @@ sequenceDiagram
     L->>API: GET /v1/opportunities?email=…&offset=…
     alt 429 / 503 / network error
       API-->>L: retryable failure
-      L->>L: sleep(Retry-After or backoff), retry ≤ 5×
+      L->>L: sleep(Retry-After or backoff), retry ≤ 5× within the 90 s budget
     else non-2xx
       API-->>L: {code, message}
       L-->>T: throw LeverApiError(status, code, message, path)
@@ -108,12 +121,18 @@ sequenceDiagram
     end
   end
   L-->>T: {data: [...], next, hasNext}
-  T->>F: okResult(value, maxChars) or errorResult(err)
-  F-->>C: CallToolResult (text JSON, isError on failure)
+  T->>F: projectFields(value, fields) → okResult(value, maxChars) or errorResult(err)
+  T->>T: audit entry (tool, outcome, ids) if LEVER_AUDIT_LOG is set
+  F-->>C: CallToolResult (valid JSON text, isError on failure)
 ```
 
-`lever_read_document` follows the same path through `LeverClient.download`, then passes the bytes to
-`extractDocumentText` and returns `{contentType, filename, sizeBytes, text | note, truncated}`.
+`lever_read_document` follows the same path through `LeverClient.download` (refusing files over
+`LEVER_MAX_DOWNLOAD_MB`), then passes the bytes to `extractDocumentText` and returns
+`{contentType, filename, sizeBytes, text | note, truncated}`.
+
+Summary tools (`lever_pipeline_summary`, `lever_stage_durations`, `lever_list_interviews`) fetch up to
+`max_opportunities` records with the same client, then hand them to the pure functions in `insights.ts`.
+Only the small summary goes back to the model.
 
 ## 5. Key design decisions
 
@@ -133,7 +152,7 @@ write method fails the test suite.
 record types, `lever_get_reference_data` covers 8 configuration lists, and `lever_read_document` covers
 resumes, files and offers.
 
-**Why.** Models choose tools more reliably from a short list. 17 tools cover about 50 endpoint variants.
+**Why.** Models choose tools more reliably from a short list. 21 tools cover about 50 endpoint variants.
 
 ### ADR-3: Return extracted text, not file bytes
 
@@ -174,9 +193,45 @@ are excluded, so filter values such as emails don't leak into messages.
 **Why.** Multi-page and multi-record questions can fan out into dozens of calls. Staying under 10/s
 protects other integrations that share the key.
 
+### ADR-8: Count on the server, not in the model
+
+**Decision.** Pipeline counts, stage durations and cross-candidate interview lists are computed in
+`insights.ts` from records fetched server-side, and only the summary is returned. Each scan is capped
+(`max_opportunities`) and reports `scanned` and `capped`.
+
+**Why.** Returning hundreds of opportunities for the model to count is slow, burns context and gives
+approximate answers. A pure function over the records is exact and unit-testable. Lever has no
+account-wide interview endpoint, so `lever_list_interviews` must read each candidate's interviews; the
+cap keeps that bounded and honest.
+
+### ADR-9: A bare date means a whole local day
+
+**Decision.** `YYYY-MM-DD` expands to 00:00:00.000 (start bounds) or 23:59:59.999 (end bounds) in
+`LEVER_TIMEZONE`, defaulting to the machine's zone, using `Intl` offsets (DST-correct, no library).
+
+**Why.** `Date.parse("2026-03-31")` is UTC midnight, which is the previous evening in the Americas, so
+"until 31 March" used to drop all of 31 March. People mean their own calendar day.
+
+### ADR-10: Shortened output stays valid JSON
+
+**Decision.** Oversized list results keep whole records and add a `truncated` object; anything else
+becomes `{truncated, note, preview}`. Tools also accept `fields`, and postings omit descriptions unless asked.
+
+**Why.** Cutting JSON mid-record left the model to guess at broken data. Valid, smaller output plus
+clear guidance (smaller `limit`, `fields`) leads to a correct follow-up call.
+
+### ADR-11: Local audit log records ids, never content
+
+**Decision.** With `LEVER_AUDIT_LOG` set, each call appends `{ts, tool, ok, ms, args, ids}` where `args` is
+argument names and `ids` only id-shaped values of `*_id` arguments.
+
+**Why.** One shared key means Lever's audit log cannot attribute assistant use. A log that stored
+emails or search text would itself become a store of candidate personal data to protect.
+
 ## 6. Data handling
 
-- **At rest.** None. No cache, no temporary files, no logs of request or response bodies.
+- **At rest.** None by default. No cache, no temporary files, no logs of request or response bodies. The
+  optional audit log holds tool names and Lever ids only.
 - **In memory.** The API key, for the process lifetime. Response bodies only for one tool call.
 - **In transit.** HTTPS to Lever. Results go to the MCP client and from there to the model.
 - **Logging.** One startup line to stderr. stdout is reserved for MCP traffic.
@@ -193,7 +248,8 @@ protects other integrations that share the key.
 | 403 | `LeverApiError` + hint about key permissions or confidential access |
 | 404 | `LeverApiError` + hint to check the id |
 | 429 / 503 | Retried up to 5 times with backoff; then `LeverApiError` |
-| Network failure or timeout | Retried up to 5 times; then the error message |
+| Network failure or timeout | Retried up to 5 times within the 90 s budget; then the error message |
+| Download over the size limit | `DownloadTooLargeError` result naming the size and limit |
 | Unsupported or unreadable document | Successful result with a `note` |
 | Oversized result | Truncated with a notice |
 
@@ -216,7 +272,8 @@ The process lives as long as the client session. There is no port, service or da
 | `config.ts`, `format.ts` | Pure functions; table-driven tests |
 | `lever.ts` | Scripted fake `fetch` records each request and replays statuses, headers and bodies. Injected sleep and clock make retries and rate limiting deterministic. Injected `execFile` tests Keychain lookup. |
 | `documents.ts` | Real extraction against small fixture files (fictional PDF and DOCX) |
-| `tools.ts`, `server.ts` | Real MCP client and server connected by `InMemoryTransport`, with a recording `LeverReader` stub. This exercises SDK schema validation, argument mapping, annotations and result formatting end to end. |
+| `dates.ts`, `insights.ts`, `audit.ts` | Pure functions; fixed time zones and clocks; temp files for the audit sink |
+| `tools.ts`, `server.ts`, `prompts.ts` | Real MCP client and server connected by `InMemoryTransport`, with a recording `LeverReader` stub. This exercises SDK schema validation, argument mapping, annotations and result formatting end to end. |
 | Process | `scripts/smoke.mjs` spawns the built server over stdio |
 | Live | `scripts/live-test.mjs` exercises every tool against the real account and prints structure only |
 
@@ -229,7 +286,7 @@ To add a read-only tool:
    written for the model, a zod schema using `id()`, `when()`, `multi()` and `paging`, and a handler that only
    calls `lever.get`, `lever.list` or `lever.download`.
 3. Add a test in `test/tools.test.ts` asserting the path, method and query mapping, and update the tool
-   count assertions.
+   count assertions. Put any aggregation logic in `insights.ts` as a pure function with its own tests.
 4. Add it to the tool tables in [Technical Requirements](technical-requirements.md) and the README.
 5. Run `npm run check`, then `node scripts/live-test.mjs` against a real key.
 
@@ -242,7 +299,11 @@ with its own review.
   applied.
 - The current key has no confidential access and no audit-log access.
 - Image-only PDFs have no extractable text (no OCR).
-- Lever returns full posting descriptions in list calls, so large accounts can hit the output limit. A
-  `fields` option for postings is a candidate improvement.
-- Aggregations (time to hire, conversion) are computed by the model from raw records, so they are
-  approximate. Use Lever's reports for official figures.
+- Client-side filters (`text`, `name`, `owner_id`, `hiring_manager_id`) apply to the pages fetched, not the
+  whole account; raise `max_pages` for large accounts.
+- `lever_list_interviews` reads each candidate's interviews (Lever has no account-wide list), so it is
+  capped at 150 candidates by default and can take tens of seconds.
+- Summary tools are exact for the records scanned, but some metrics (conversion, time to hire) are still
+  derived by the model. Use Lever's reports for official figures.
+- The rate limit is per server process; several Claude sessions sharing one key each have their own budget.
+- Recruiters need Node.js and a terminal to install this; packaging as a Claude Desktop extension would remove that.
